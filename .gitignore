@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+*.log
+# Exclude raw private WhatsApp export (contains unredacted contact info)
+WhatsApp Chat*.txt

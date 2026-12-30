@@ -1,0 +1,218 @@
+{
+  "randomMessages": [
+    {
+      "date": "October 6, 2025",
+      "sender": "Jaanu Akka",
+      "text": "Ean bus la place eh illa · But mazha la ella seats um nenanjiduchu",
+      "note": "Where a random rainy day quietly became the start of everything."
+    },
+    {
+      "date": "October 20, 2025",
+      "sender": "Jaanu Akka",
+      "text": "Haa good brother 😁",
+      "note": "Simple words that immediately felt like home."
+    },
+    {
+      "date": "November 2, 2025",
+      "sender": "Jaanu Akka",
+      "text": "Naa yaaru kitta aachum romba close aaita...avanga ean kitta pesalana kuda feel pannuva..",
+      "note": "The moment you let me see how deeply you value closeness."
+    },
+    {
+      "date": "November 10, 2025",
+      "sender": "Jaanu Akka",
+      "text": "Ean ...ean thambi oda sister enakum sis dha na Naa paaka kudadha",
+      "note": "The day family became family."
+    },
+    {
+      "date": "January 1, 2026",
+      "sender": "Jaanu Akka",
+      "text": "✨ Wishing you a very Happy New Year ra thammuduuuuu! May this year bring you happiness, good health, success, and peace. ✨",
+      "note": "Sent at 6:03 AM — one of the warmest mornings of 2026."
+    },
+    {
+      "date": "January 1, 2026",
+      "sender": "Jaanu Akka",
+      "text": "Luv u too 🫶🏻",
+      "note": "Short, rare, and unforgettable."
+    },
+    {
+      "date": "May 9, 2026",
+      "sender": "Jaanu Akka",
+      "text": "Saptiya da · Enna sapta · Nethu full ah ore jolly dha polaye thambi ku",
+      "note": "Your everyday way of showing care."
+    },
+    {
+      "date": "September 9, 2026",
+      "sender": "Both",
+      "text": "Jaanu: \"Sorry 😔\" · Dilli: \"Kochikadhee naa mess le poiren · Sorry 😔\"",
+      "note": "Even when awkward, neither wanted the other to stay upset."
+    },
+    {
+      "date": "October 30, 2026",
+      "sender": "Jaanu Akka",
+      "text": "Innaiku nee summa dha varala ah illa edhachum health issues ah",
+      "note": "Checking if I was okay even while being honestly tired."
+    },
+    {
+      "date": "November 8, 2026",
+      "sender": "Thambi Dilli",
+      "text": "Naa jeevitham ane cheekatilo unnappudu, nuvvu oka velugulaa vachhi naa life-ku azhagana artham kudutha akka. ❤️",
+      "note": "Diwali wishes straight from the heart."
+    },
+    {
+      "date": "December 22, 2026",
+      "sender": "Jaanu Akka",
+      "text": "🥹 Thanks for the way you treated me.",
+      "note": "A quiet line I never want to forget."
+    },
+    {
+      "date": "December 29, 2026",
+      "sender": "Jaanu Akka",
+      "text": "Sari da Naa poi thoongura · Neeum seekirama thoongu · I know brother 😁 · Gn 💕",
+      "note": "Proof that ordinary goodnights are the best memories."
+    }
+  ],
+  "neverForget": [
+    {
+      "id": "nf-1",
+      "isoDate": "2025-10-06",
+      "title": "The First Rainy Bus Chat",
+      "date": "October 6, 2025",
+      "preview": "Unlock with key",
+      "hidden": "406 messages on day one — from complaining about wet seats to teasing each other like old friends."
+    },
+    {
+      "id": "nf-2",
+      "isoDate": "2026-01-01",
+      "title": "Your 6:03 AM New Year Wish",
+      "date": "January 1, 2026",
+      "preview": "Unlock with key",
+      "hidden": "Waking up to 'Happy New Year ra thammuduuuuu!' and 'Luv u too 🫶🏻' made 2026 start with pure warmth."
+    },
+    {
+      "id": "nf-3",
+      "isoDate": "2025-11-10",
+      "title": "Calling My Sister Yours Too",
+      "date": "November 10, 2025",
+      "preview": "Unlock with key",
+      "hidden": "'Ean thambi oda sister enakum sis dha na' — one casual line that made this bond feel like real family."
+    },
+    {
+      "id": "nf-4",
+      "isoDate": "2025-11-12",
+      "title": "Our 637-Message Day",
+      "date": "November 12, 2025",
+      "preview": "Unlock with key",
+      "hidden": "Our busiest day in the whole chat — non-stop jokes, hometown wordplay, and laughing till we forgot the clock."
+    },
+    {
+      "id": "nf-5",
+      "isoDate": "2026-10-30",
+      "title": "Checking On Me Even When Hurt",
+      "date": "October 30, 2026",
+      "preview": "Unlock with key",
+      "hidden": "Even in the middle of a tough conversation, you still paused to ask if I had health issues. That's who you are."
+    },
+    {
+      "id": "nf-6",
+      "isoDate": "2026-12-22",
+      "title": "Thanks for the Way You Treated Me",
+      "date": "December 22, 2026",
+      "preview": "Unlock with key",
+      "hidden": "Out of 57,133 messages, that simple thank you is one of the gentlest moments we ever shared."
+    }
+  ],
+  "reasonsSpecial": [
+    {
+      "emoji": "🤣",
+      "title": "Your Effortless Humor",
+      "hidden": "736 laughing emojis don't lie — you turn tiring bus rides and stressful days into something I can laugh about."
+    },
+    {
+      "emoji": "🍚",
+      "title": "The Way You Ask 'Saptiya da?'",
+      "hidden": "You care through the small, everyday check-ins that actually matter — meals, sleep, health, and peace."
+    },
+    {
+      "emoji": "🫶",
+      "title": "Your Honest Heart",
+      "hidden": "You never fake how you feel. When you speak, it's real — and that honesty makes this bond trustworthy."
+    },
+    {
+      "emoji": "🌙",
+      "title": "Our Late-Night Routine",
+      "hidden": "8 PM to 10 PM became the safest part of my day just because I knew we'd catch up and say good night."
+    },
+    {
+      "emoji": "🛡️",
+      "title": "Your Quiet Patience",
+      "hidden": "Even when I overthink small moments or take things too seriously, you still choose to explain and stay."
+    },
+    {
+      "emoji": "💗",
+      "title": "Just Being My Akka",
+      "hidden": "No grand promises needed — simply having you in my corner makes ordinary college days feel lighter."
+    }
+  ],
+  "bestMemories": [
+    {
+      "badge": "Day One",
+      "title": "Mazha, Bus & Teasing",
+      "date": "Oct 6, 2025",
+      "story": "When 'Shal le thodachiko' met 'Ada po da' — the exact spark that started 440 active days of friendship and siblinghood."
+    },
+    {
+      "badge": "Peak Energy",
+      "title": "The Non-Stop December",
+      "date": "Dec 2025",
+      "story": "7,907 messages in a single month — seminars, exams, late nights, jokes, and learning to trust each other."
+    },
+    {
+      "badge": "New Year Magic",
+      "title": "Starting 2026 Together",
+      "date": "Jan 1, 2026",
+      "story": "Your early morning wish for peace, health, and happiness — and replying with 'Luv u too 🫶🏻'."
+    },
+    {
+      "badge": "Festival Light",
+      "title": "Our Deepavali Exchange",
+      "date": "Nov 8, 2026",
+      "story": "Sending blessings mixed with gratitude for bringing light into hard days, and your warm 'Thank you so much ra 🤧🤗'."
+    },
+    {
+      "badge": "Quiet Gold",
+      "title": "Backpain Jokes & 'Gn 💕'",
+      "date": "Dec 29, 2026",
+      "story": "Ending the archive the exact way we lived it — laughing about getting old, reminding each other to sleep early, and wishing good night."
+    }
+  ],
+  "thankYouLetter": {
+    "heading": "One Little Thank You... 💗",
+    "salutation": "Dear Jaanu Akka,",
+    "paragraphs": [
+      "Thank you for coming into my life — truly, I don't think you realize how much better things felt after you became part of my everyday routine.",
+      "Thank you for staying and becoming such an important person to me. Thank you for listening to my silly talks, my random rants, my worries, and even the moments that didn't make much sense.",
+      "Thank you for caring about me in your own way — asking if I ate, reminding me to sleep early, checking if I was okay, and making ordinary days feel worth remembering.",
+      "I know sometimes I expect too much and misunderstand things. I may not always express myself properly, and sometimes my overthinking gets in the way — but I genuinely value you and everything you mean to me.",
+      "I don't expect you to be available all the time. I just want this beautiful bond to remain real, warm, and honest between us.",
+      "I hope you continue to stay in my life and that we create many more memories together."
+    ],
+    "closing": [
+      "Thank you for being my Jaanu Akka.",
+      "I'm really glad you came into my life.",
+      "And I hope you stay in it for a very, very long time. 💗"
+    ],
+    "signOff": "With lots of love,",
+    "signature": "Your Thambi."
+  },
+  "finalSurprise": {
+    "buttonLabel": "One Last Thing... 💌",
+    "messageLines": [
+      "Whatever changes, wherever life takes us, I hope this bond always has a little place in both our hearts.",
+      "Thank you for being part of my life, Akka.",
+      "I hope you stay in my life for many more years.",
+      "With lots of love, always. 💗"
+    ]
+  }
+}

@@ -1,0 +1,213 @@
+[
+  {
+    "id": "conv-1",
+    "date": "October 6, 2025",
+    "year": 2025,
+    "category": "Funny",
+    "title": "The Rainy Bus Ride (Day 1)",
+    "context": "Their very first conversation in the export, turning an annoying rainy bus ride into instant laughter.",
+    "messages": [
+      { "sender": "jaanu", "time": "3:53 PM", "text": "Ean bus la place eh illa" },
+      { "sender": "jaanu", "time": "3:54 PM", "text": "But mazha la ella seats um nenanjiduchu" },
+      { "sender": "dilli", "time": "3:54 PM", "text": "Shal le thodachiko" },
+      { "sender": "jaanu", "time": "3:55 PM", "text": "Ada po da" },
+      { "sender": "dilli", "time": "3:55 PM", "text": "Avlodhaa 🤷‍♂️" },
+      { "sender": "jaanu", "time": "3:56 PM", "text": "Adhelam thodachita uncle kitta cloth vaangi" }
+    ]
+  },
+  {
+    "id": "conv-2",
+    "date": "October 20, 2025",
+    "year": 2025,
+    "category": "Care",
+    "title": "Crackers for Little Sister",
+    "context": "A warm moment where Jaanu affectionately calls Dilli 'good brother'.",
+    "messages": [
+      { "sender": "dilli", "time": "7:35 AM", "text": "Nethu vaangi kuduthuten kaa patas for my sissy" },
+      { "sender": "jaanu", "time": "7:36 AM", "text": "Haa good brother 😁" },
+      { "sender": "jaanu", "time": "7:36 AM", "text": "Vedichacha" },
+      { "sender": "dilli", "time": "7:36 AM", "text": "Irukuuhh" },
+      { "sender": "dilli", "time": "7:36 AM", "text": "Today dhaa" }
+    ]
+  },
+  {
+    "id": "conv-3",
+    "date": "November 2, 2025",
+    "year": 2025,
+    "category": "Emotional",
+    "title": "When Closeness Really Matters",
+    "context": "Both being honest about how easily silence from close people hurts.",
+    "messages": [
+      { "sender": "dilli", "time": "5:28 PM", "text": "Easy ahh yenne odachidalaam" },
+      { "sender": "jaanu", "time": "5:28 PM", "text": "Naa  yaaru kitta aachum romba close aaita...avanga ean kitta pesalana kuda feel pannuva..aglin ean kitta oru naal pesave illa adhuke azhudhuta 😁😁" }
+    ]
+  },
+  {
+    "id": "conv-4",
+    "date": "November 10, 2025",
+    "year": 2025,
+    "category": "Important Moments",
+    "title": "Family Is Family",
+    "context": "Jaanu casually and warmly claiming Dilli's own sister as hers too.",
+    "messages": [
+      { "sender": "jaanu", "time": "5:22 PM", "text": "Ean ...ean thambi oda sister enakum sis dha na Naa paaka kudadha" },
+      { "sender": "dilli", "time": "5:22 PM", "text": "Pakalam kaa thappu ille" }
+    ]
+  },
+  {
+    "id": "conv-5",
+    "date": "November 12, 2025",
+    "year": 2025,
+    "category": "Funny",
+    "title": "Town Name Wordplay",
+    "context": "Their peak day of 637 messages was full of playful banter about languages and hometowns.",
+    "messages": [
+      { "sender": "dilli", "time": "11:56 AM", "text": "Unuku apdiye opposite 😁" },
+      { "sender": "jaanu", "time": "11:56 AM", "text": "Peruku etha ooru puththur (puriyadha ooru🤣)" },
+      { "sender": "jaanu", "time": "11:57 AM", "text": "Aama Inga Ellarum tamil pesuvanga most ah telugu dha" }
+    ]
+  },
+  {
+    "id": "conv-6",
+    "date": "December 8, 2025",
+    "year": 2025,
+    "category": "Emotional",
+    "title": "Two Expression Styles",
+    "context": "An honest chat about saying 'love you' out loud versus showing closeness over time.",
+    "messages": [
+      { "sender": "dilli", "time": "9:04 PM", "text": "I really miss u and love you sollalaam nu dream pannane evening uh" },
+      { "sender": "jaanu", "time": "9:05 PM", "text": "Iyyayo" },
+      { "sender": "jaanu", "time": "9:08 PM", "text": "Naa mattum illa neraiya Peru apdi dha love you nu la solla maatanga" },
+      { "sender": "jaanu", "time": "9:08 PM", "text": "Ipo Neenga frnds ah irukinga la innum konjam close aaganum apram love ah sollanum 🤣" }
+    ]
+  },
+  {
+    "id": "conv-7",
+    "date": "January 1, 2026",
+    "year": 2026,
+    "category": "Love",
+    "title": "New Year's Morning Wish",
+    "context": "A tender start to 2026 with Jaanu's early morning blessing and warm reply.",
+    "messages": [
+      { "sender": "jaanu", "time": "6:03 AM", "text": "✨ Wishing you a very Happy New Year ra thammuduuuuu! May this year bring you happiness, good health, success, and peace. May all your dreams come true! ✨" },
+      { "sender": "dilli", "time": "9:03 AM", "text": "Happy new year 🎊 kaaa" },
+      { "sender": "dilli", "time": "9:03 AM", "text": "Luv uuuuu" },
+      { "sender": "jaanu", "time": "9:03 AM", "text": "Luv u too 🫶🏻" }
+    ]
+  },
+  {
+    "id": "conv-8",
+    "date": "May 9, 2026",
+    "year": 2026,
+    "category": "Care",
+    "title": "Simple Everyday Check-In",
+    "context": "One of hundreds of caring daily exchanges asking if he ate and how his day went.",
+    "messages": [
+      { "sender": "jaanu", "time": "8:20 AM", "text": "Gm" },
+      { "sender": "dilli", "time": "9:17 AM", "text": "Morning" },
+      { "sender": "jaanu", "time": "10:33 AM", "text": "Saptiya da" },
+      { "sender": "dilli", "time": "10:36 AM", "text": "Haa saaptenge" },
+      { "sender": "jaanu", "time": "1:47 PM", "text": "Enna sapta" },
+      { "sender": "jaanu", "time": "1:54 PM", "text": "Nethu full ah ore jolly dha polaye thambi ku" }
+    ]
+  },
+  {
+    "id": "conv-9",
+    "date": "September 9, 2026",
+    "year": 2026,
+    "category": "Apologies",
+    "title": "Checking In After Hurt",
+    "context": "Both stepping back, noticing the awkwardness, and offering gentle apologies.",
+    "messages": [
+      { "sender": "jaanu", "time": "9:05 AM", "text": "Purinjipa nu nenachi solra 🤐 thappa eduthukadha" },
+      { "sender": "jaanu", "time": "9:06 AM", "text": "Kochikitiya da" },
+      { "sender": "jaanu", "time": "9:07 AM", "text": "Sorry 😔" },
+      { "sender": "dilli", "time": "9:17 AM", "text": "Kochikadhee naa mess le poiren" },
+      { "sender": "dilli", "time": "9:17 AM", "text": "Sorry 😔" }
+    ]
+  },
+  {
+    "id": "conv-10",
+    "date": "October 30, 2026",
+    "year": 2026,
+    "category": "Apologies",
+    "title": "Honesty & Checking Health",
+    "context": "Even while drawing an honest boundary about her mood, Jaanu immediately checked if Dilli was unwell.",
+    "messages": [
+      { "sender": "jaanu", "time": "7:20 PM", "text": "Sorry da enna la nadika la mudiyadhu enaku pesanum nu thonichu na pesuva ila na pesa maata adha na" },
+      { "sender": "jaanu", "time": "7:20 PM", "text": "Innaiku nee summa dha varala ah illa edhachum health issues ah" }
+    ]
+  },
+  {
+    "id": "conv-11",
+    "date": "November 8, 2026",
+    "year": 2026,
+    "category": "Love",
+    "title": "Deepavali Light Message",
+    "context": "A heartfelt festival wish thanking Jaanu Akka for bringing light into dark times.",
+    "messages": [
+      { "sender": "jaanu", "time": "7:46 AM", "text": "Happy Diwali 🎇 🪔 da" },
+      { "sender": "dilli", "time": "7:51 AM", "text": "Naa jeevitham ane cheekatilo unnappudu, nuvvu oka velugulaa vachhi naa life-ku azhagana artham kudutha akka. ❤️ Let this Diwali burn away all your bad times and enter you into good times. ❤️" },
+      { "sender": "jaanu", "time": "8:17 AM", "text": "Thank you so much ra 🤧🤗" },
+      { "sender": "jaanu", "time": "8:17 AM", "text": "Same too you 💞" }
+    ]
+  },
+  {
+    "id": "conv-12",
+    "date": "November 12, 2026",
+    "year": 2026,
+    "category": "Emotional",
+    "title": "Owning Up to Overthinking",
+    "context": "A vulnerable self-reflection where Dilli noticed how overthinking affected them both.",
+    "messages": [
+      { "sender": "dilli", "time": "12:31 PM", "text": "even a small problem ah irundhalomm adhu yendha alavukku negative ah yosikkinamo nu yosichituuu .... Andd adhu yedhunaalaa apdii aagudhunuu yenuku sathiyama yenuku Puriyala ippodha naa adheye realise pandren ... ana ah nee ellathiyom yepdii thaangituu irukkenn Puriyala 💗" },
+      { "sender": "jaanu", "time": "12:37 PM", "text": "Enna da solra enaku purila" },
+      { "sender": "jaanu", "time": "12:37 PM", "text": "Enna aachu ipo enakum unakum" }
+    ]
+  },
+  {
+    "id": "conv-13",
+    "date": "December 4, 2026",
+    "year": 2026,
+    "category": "Important Moments",
+    "title": "Privacy & Open Communication",
+    "context": "Both stating their emotional boundaries clearly — privacy for her, direct words for him.",
+    "messages": [
+      { "sender": "jaanu", "time": "12:45 PM", "text": "It's my privacy nu vechiko adhu unaku mattum ila naa yaarukum send panna maata and discuss panna maata even my sister neeum ean thambi adha naa u kittaium pannala" },
+      { "sender": "jaanu", "time": "12:49 PM", "text": "Enaku hurt aagudhu nee ipdi la pesa maatiye nu ..." },
+      { "sender": "dilli", "time": "1:16 PM", "text": "Yenuku yedachom sollanom naa open ah sonna ah dha puriyom indha indirect ah suthi valachi pesunaalaam puriyaadhuu" }
+    ]
+  },
+  {
+    "id": "conv-14",
+    "date": "December 22, 2026",
+    "year": 2026,
+    "category": "Love",
+    "title": "Mutual Gratitude",
+    "context": "A rare, quiet moment of thanking each other directly for the care and support shared.",
+    "messages": [
+      { "sender": "dilli", "time": "7:00 PM", "text": "For you y me" },
+      { "sender": "jaanu", "time": "7:02 PM", "text": "Enaku therinji enna vida nee dha romba paasam vechi iruka ean mela" },
+      { "sender": "dilli", "time": "7:03 PM", "text": "That situations ur support ur love ur care the way you handled me the way ur treated me the way ur etc" },
+      { "sender": "jaanu", "time": "7:04 PM", "text": "🥹" },
+      { "sender": "jaanu", "time": "7:05 PM", "text": "Thanks for the way you treated me." }
+    ]
+  },
+  {
+    "id": "conv-15",
+    "date": "December 29, 2026",
+    "year": 2026,
+    "category": "Care",
+    "title": "The Latest Goodnight",
+    "context": "The very last exchange in the exported chat — gentle humor about backpain and a warm goodnight.",
+    "messages": [
+      { "sender": "jaanu", "time": "10:00 PM", "text": "Adikadi mudhugu valikudhu" },
+      { "sender": "dilli", "time": "10:00 PM", "text": "Vayasu aidichii" },
+      { "sender": "jaanu", "time": "10:00 PM", "text": "🤣🤣" },
+      { "sender": "jaanu", "time": "10:01 PM", "text": "Sari da Naa poi thoongura · Neeum seekirama thoongu" },
+      { "sender": "jaanu", "time": "10:02 PM", "text": "I know brother 😁" },
+      { "sender": "jaanu", "time": "10:02 PM", "text": "Gn 💕" },
+      { "sender": "dilli", "time": "10:02 PM", "text": "Gn 💗" }
+    ]
+  }
+]

@@ -1,0 +1,101 @@
+{
+  "title": "Our Little World 💗 – Jaanu Akka & Thambi Dilli",
+  "dateRange": {
+    "start": "October 6, 2025",
+    "end": "December 29, 2026",
+    "startISO": "2025-10-06",
+    "endISO": "2026-12-29",
+    "activeDays": 440,
+    "calendarSpanDays": 450,
+    "missingNotice": "This scrapbook only covers the exported WhatsApp history from Oct 6, 2025 to Dec 29, 2026. One brief 5-day gap appears between May 9 and May 15, 2026."
+  },
+  "totals": {
+    "messages": 57133,
+    "jaanu": 26853,
+    "dilli": 30280,
+    "mediaOmitted": 1679,
+    "edited": 391,
+    "deleted": 334,
+    "avgCharsJaanu": 19.2,
+    "avgCharsDilli": 17.7
+  },
+  "years": {
+    "2025": {
+      "label": "Oct 6 – Dec 31, 2025",
+      "total": 18853,
+      "jaanu": 8751,
+      "dilli": 10102,
+      "activeMonths": 3,
+      "peakDay": { "date": "Nov 12, 2025", "count": 637 }
+    },
+    "2026": {
+      "label": "Jan 1 – Dec 29, 2026",
+      "total": 38280,
+      "jaanu": 18102,
+      "dilli": 20178,
+      "activeMonths": 12,
+      "peakDay": { "date": "Jan 7, 2026", "count": 595 }
+    }
+  },
+  "monthly": [
+    { "month": "Oct '25", "year": 2025, "total": 5193, "jaanu": 2372, "dilli": 2821 },
+    { "month": "Nov '25", "year": 2025, "total": 5753, "jaanu": 2713, "dilli": 3040 },
+    { "month": "Dec '25", "year": 2025, "total": 7907, "jaanu": 3666, "dilli": 4241 },
+    { "month": "Jan '26", "year": 2026, "total": 7072, "jaanu": 3043, "dilli": 4029 },
+    { "month": "Feb '26", "year": 2026, "total": 3718, "jaanu": 1710, "dilli": 2008 },
+    { "month": "Mar '26", "year": 2026, "total": 3596, "jaanu": 1665, "dilli": 1931 },
+    { "month": "Apr '26", "year": 2026, "total": 2837, "jaanu": 1331, "dilli": 1506 },
+    { "month": "May '26", "year": 2026, "total": 3016, "jaanu": 1401, "dilli": 1615 },
+    { "month": "Jun '26", "year": 2026, "total": 1802, "jaanu": 846, "dilli": 956 },
+    { "month": "Jul '26", "year": 2026, "total": 1681, "jaanu": 828, "dilli": 853 },
+    { "month": "Aug '26", "year": 2026, "total": 2604, "jaanu": 1171, "dilli": 1433 },
+    { "month": "Sep '26", "year": 2026, "total": 2690, "jaanu": 1359, "dilli": 1331 },
+    { "month": "Oct '26", "year": 2026, "total": 2907, "jaanu": 1485, "dilli": 1422 },
+    { "month": "Nov '26", "year": 2026, "total": 2788, "jaanu": 1432, "dilli": 1356 },
+    { "month": "Dec '26", "year": 2026, "total": 3569, "jaanu": 1831, "dilli": 1738 }
+  ],
+  "peakHours": [
+    { "label": "9 PM", "count": 7998 },
+    { "label": "8 PM", "count": 7304 },
+    { "label": "6 PM", "count": 4505 },
+    { "label": "7 PM", "count": 4181 },
+    { "label": "2 PM", "count": 3177 },
+    { "label": "10 AM", "count": 3127 }
+  ],
+  "themes": [
+    { "name": "Care & Check-ins", "key": "care", "jaanu2025": 333, "dilli2025": 120, "jaanu2026": 955, "dilli2026": 254, "note": "Meal check-ins, sleep reminders, health & comfort" },
+    { "name": "Humor & Playful", "key": "humor", "jaanu2025": 613, "dilli2025": 283, "jaanu2026": 698, "dilli2026": 452, "note": "Laughing emojis, teasing banter, lighthearted jokes" },
+    { "name": "Affection & Bond", "key": "affection", "jaanu2025": 82, "dilli2025": 114, "jaanu2026": 219, "dilli2026": 286, "note": "Hearts, akka/thambi terms, expressing closeness" },
+    { "name": "Tension & Boundaries", "key": "tension", "jaanu2025": 275, "dilli2025": 157, "jaanu2026": 565, "dilli2026": 303, "note": "Hurt feelings, silence, misunderstandings, honest pushback" },
+    { "name": "Apology & Repair", "key": "apology", "jaanu2025": 56, "dilli2025": 42, "jaanu2026": 179, "dilli2026": 143, "note": "Saying sorry, clarifying intent, rebuilding understanding" },
+    { "name": "Gratitude & Warmth", "key": "gratitude", "jaanu2025": 14, "dilli2025": 24, "jaanu2026": 43, "dilli2026": 48, "note": "Thanking each other, appreciating kindness & presence" }
+  ],
+  "topEmojis": {
+    "jaanu": [
+      { "emoji": "🤣", "count": 736 },
+      { "emoji": "😅", "count": 425 },
+      { "emoji": "😁", "count": 268 },
+      { "emoji": "😹", "count": 152 },
+      { "emoji": "😂", "count": 149 },
+      { "emoji": "😊", "count": 76 }
+    ],
+    "dilli": [
+      { "emoji": "💗", "count": 441 },
+      { "emoji": "😂", "count": 236 },
+      { "emoji": "🫶", "count": 206 },
+      { "emoji": "✨", "count": 190 },
+      { "emoji": "🥺", "count": 183 },
+      { "emoji": "🤍", "count": 172 }
+    ]
+  },
+  "busiestDays": [
+    { "date": "Nov 12, 2025", "count": 637 },
+    { "date": "Jan 7, 2026", "count": 595 },
+    { "date": "Dec 18, 2025", "count": 562 },
+    { "date": "Nov 14, 2025", "count": 458 },
+    { "date": "Oct 31, 2025", "count": 440 }
+  ],
+  "gaps": [
+    { "from": "May 9, 2026", "to": "May 15, 2026", "days": 5, "context": "A brief pause before Dilli checked back in on May 15 ('Oiii / Enna ah kalaile irundhu oru msg kudo ille ehh') and Jaanu replied she had online classes." }
+  ]
+}
