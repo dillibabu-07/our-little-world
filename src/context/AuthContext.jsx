@@ -49,16 +49,36 @@ export function AuthProvider({ children }) {
   }, [checkSession]);
 
   const verifyPin = useCallback(async (pin) => {
-    const res = await fetch('/api/auth/pin', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pin }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(data.error || "Oops! That's not the right key to this little world 😅💗");
+    let res;
+    try {
+      res = await fetch('/api/auth/pin', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin }),
+      });
+    } catch {
+      throw new Error('Unable to reach the server right now. Please try again in a moment.');
     }
+
+    const contentType = res.headers.get('content-type') || '';
+    const isJson = contentType.includes('application/json');
+    const data = isJson ? await res.json().catch(() => ({})) : {};
+
+    if (!res.ok) {
+      if (res.status === 401 && data.error) {
+        throw new Error(data.error);
+      }
+      if (res.status === 404 || !isJson) {
+        throw new Error(
+          'Authentication API is unavailable on this deployment. Please check the server configuration and redeploy.'
+        );
+      }
+      throw new Error(
+        data.error || `Server error (${res.status}). Please check Vercel environment variables and try again.`
+      );
+    }
+
     setAuthenticated(true);
     setSupabaseReady(Boolean(data.supabaseReady));
     return data;

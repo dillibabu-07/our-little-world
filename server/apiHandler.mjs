@@ -37,15 +37,23 @@ export function loadServerEnv(rootDir = process.cwd()) {
   }
 }
 
-let cachedFallbackSecret = null;
+function isProductionLike() {
+  return Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
+}
+
+let cachedDevSecret = null;
 function getSessionSecret() {
-  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
-    return process.env.SESSION_SECRET;
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (configured && configured.length >= 16) {
+    return configured;
   }
-  if (!cachedFallbackSecret) {
-    cachedFallbackSecret = crypto.randomBytes(32).toString('hex');
+  if (isProductionLike()) {
+    return '';
   }
-  return cachedFallbackSecret;
+  if (!cachedDevSecret) {
+    cachedDevSecret = crypto.randomBytes(32).toString('hex');
+  }
+  return cachedDevSecret;
 }
 
 function getServerPin() {
@@ -54,7 +62,7 @@ function getServerPin() {
 }
 
 function getSupabaseAdmin() {
-  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
+  const url = (process.env.SUPABASE_URL || '').trim();
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!url || !serviceKey || url.includes('YOUR_PROJECT_ID') || serviceKey.includes('YOUR_')) {
     return null;
@@ -105,19 +113,24 @@ function parseCookies(req) {
 }
 
 function signSession(payloadObj) {
+  const secret = getSessionSecret();
+  if (!secret) {
+    throw new Error('SESSION_SECRET is missing or too short (minimum 16 characters).');
+  }
   const data = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
   const sig = crypto
-    .createHmac('sha256', getSessionSecret())
+    .createHmac('sha256', secret)
     .update(data)
     .digest('base64url');
   return `${data}.${sig}`;
 }
 
 function verifySessionToken(token) {
-  if (!token || !token.includes('.')) return null;
+  const secret = getSessionSecret();
+  if (!secret || !token || !token.includes('.')) return null;
   const [data, sig] = token.split('.');
   const expected = crypto
-    .createHmac('sha256', getSessionSecret())
+    .createHmac('sha256', secret)
     .update(data)
     .digest('base64url');
   const a = Buffer.from(sig);
@@ -134,6 +147,7 @@ function verifySessionToken(token) {
 
 function isSecureRequest(req) {
   return (
+    Boolean(process.env.VERCEL) ||
     process.env.NODE_ENV === 'production' ||
     req.headers['x-forwarded-proto'] === 'https'
   );
@@ -171,6 +185,21 @@ function sendJson(res, status, obj) {
 }
 
 function readJsonBody(req) {
+  // Handle Vercel Node.js serverless pre-parsed body
+  if (req.body !== undefined && req.body !== null) {
+    if (typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+      return Promise.resolve(req.body);
+    }
+    try {
+      const raw = Buffer.isBuffer(req.body)
+        ? req.body.toString('utf-8')
+        : String(req.body);
+      return Promise.resolve(raw ? JSON.parse(raw) : {});
+    } catch {
+      return Promise.reject(new Error('Invalid JSON'));
+    }
+  }
+
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
@@ -219,8 +248,15 @@ async function resolveSignedUrl(admin, bucket, storagePath, fallback) {
 
 export async function handleApiRequest(req, res) {
   const url = new URL(req.url || '/', 'http://localhost');
-  const pathname = url.pathname;
+  const rawPathname = url.pathname;
   const method = (req.method || 'GET').toUpperCase();
+
+  // Support Vercel rewrites forwarding path via query parameter if needed
+  let pathname = rawPathname;
+  if (rawPathname === '/api/index' && url.searchParams.has('__path')) {
+    const forwarded = String(url.searchParams.get('__path') || '').replace(/^\/+/, '');
+    pathname = `/api/${forwarded}`;
+  }
 
   if (!pathname.startsWith('/api/')) return false;
 
@@ -239,6 +275,7 @@ export async function handleApiRequest(req, res) {
         authenticated: Boolean(session),
         supabaseReady: Boolean(admin),
         pinConfigured: Boolean(getServerPin()),
+        sessionConfigured: Boolean(getSessionSecret()),
       });
       return true;
     }
@@ -247,7 +284,13 @@ export async function handleApiRequest(req, res) {
       const serverPin = getServerPin();
       if (!serverPin) {
         sendJson(res, 500, {
-          error: 'Server PIN is not configured. Set SHARED_PIN in your .env file and restart the server.',
+          error: 'Server PIN is not configured. Set SHARED_PIN in your environment variables and redeploy.',
+        });
+        return true;
+      }
+      if (!getSessionSecret()) {
+        sendJson(res, 500, {
+          error: 'SESSION_SECRET is not configured on the server. Set SESSION_SECRET (16+ chars) and redeploy.',
         });
         return true;
       }
