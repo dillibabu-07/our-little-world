@@ -6,9 +6,11 @@ import { MusicProvider } from './context/MusicContext';
 import FloatingHearts from './components/FloatingHearts';
 import FloatingMusicPlayer from './components/FloatingMusicPlayer';
 import Navbar from './components/Navbar';
+import PresenceBar from './components/PresenceBar';
 import BackToTop from './components/BackToTop';
 import LoginGate from './components/LoginGate';
 import HeroSection from './sections/HeroSection';
+import MoreLittleMomentsSection from './sections/MoreLittleMomentsSection';
 import OurSongSection from './sections/OurSongSection';
 import StorySection from './sections/StorySection';
 import SharedMemoriesSection from './sections/SharedMemoriesSection';
@@ -114,9 +116,11 @@ function AppContent() {
               setDarkMode={setDarkMode}
               onReplayWelcome={handleReplayWelcome}
             />
+            <PresenceBar />
 
             <main className="relative z-10 w-full max-w-full overflow-x-clip">
               <HeroSection />
+              <MoreLittleMomentsSection />
               <OurSongSection onDataChange={bumpRefresh} />
               <StorySection />
               <YearChaptersSection />

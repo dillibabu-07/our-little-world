@@ -17,10 +17,29 @@ const ALLOWED_COLLECTIONS = new Set([
   'message_wall',
   'hidden_hearts',
   'smile_notes',
+  // 15-feature expansion
+  'daily_connection',
+  'mood_garden',
+  'bucket_list',
+  'photo_of_the_day',
+  'arcade_scores',
+  'date_night',
+  'memory_map',
+  'appreciation_jar',
+  'story_chapters',
+  'radio_playlists',
+  'scrapbook_projects',
+  'favourites',
 ]);
 
-const ALLOWED_BUCKETS = new Set(['shared-photos', 'shared-songs']);
-const ALLOWED_FOLDERS = new Set(['photos', 'memories', 'songs']);
+const ALLOWED_BUCKETS = new Set(['shared-photos', 'shared-songs', 'shared-voices']);
+const ALLOWED_FOLDERS = new Set(['photos', 'memories', 'songs', 'voices', 'potd', 'map', 'bucket']);
+
+const BUCKET_LIMITS = {
+  'shared-photos': { maxBytes: 15 * 1024 * 1024, mimePrefix: 'image/' },
+  'shared-songs': { maxBytes: 25 * 1024 * 1024, mimePrefix: 'audio/' },
+  'shared-voices': { maxBytes: 15 * 1024 * 1024, mimePrefix: 'audio/' },
+};
 
 // Load .env values into process.env (without overwriting existing env vars)
 export function loadServerEnv(rootDir = process.cwd()) {
@@ -426,13 +445,29 @@ export async function handleApiRequest(req, res) {
         return true;
       }
 
-      // SIGNED DIRECT UPLOAD URL (bypasses Vercel 4.5 MB body limit for large photos & MP3s)
+      // SIGNED DIRECT UPLOAD URL (bypasses Vercel 4.5 MB body limit for large photos & audio)
       if (pathname === '/api/store/upload-url' && method === 'POST') {
         const body = await readJsonBody(req);
         const bucket = String(body.bucket || '').trim();
         const folder = String(body.folder || '').trim();
+        const contentType = String(body.contentType || '').trim().toLowerCase();
+        const fileSize = Number(body.fileSize || 0);
+
         if (!ALLOWED_BUCKETS.has(bucket) || !ALLOWED_FOLDERS.has(folder)) {
           sendJson(res, 400, { error: 'Invalid upload destination.' });
+          return true;
+        }
+        const rules = BUCKET_LIMITS[bucket];
+        if (rules && contentType && !contentType.startsWith(rules.mimePrefix)) {
+          sendJson(res, 400, {
+            error: `Invalid file type for ${bucket}. Expected ${rules.mimePrefix}* file.`,
+          });
+          return true;
+        }
+        if (rules && fileSize > rules.maxBytes) {
+          sendJson(res, 400, {
+            error: `File too large. Maximum allowed size is ${Math.round(rules.maxBytes / (1024 * 1024))} MB.`,
+          });
           return true;
         }
         const storagePath = makeStoragePath(folder, body.fileName || 'upload');
@@ -452,6 +487,124 @@ export async function handleApiRequest(req, res) {
             bucket,
           },
         });
+        return true;
+      }
+
+      // READ SIGNED URL FOR ANY STORED PHOTO (used by Photo of the Day / Memory Map)
+      if (pathname === '/api/store/sign-read' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const bucket = String(body.bucket || 'shared-photos').trim();
+        const storagePath = String(body.storagePath || '').trim();
+        if (!ALLOWED_BUCKETS.has(bucket) || !storagePath || storagePath.includes('..')) {
+          sendJson(res, 400, { error: 'Invalid file reference.' });
+          return true;
+        }
+        const signedUrl = await resolveSignedUrl(admin, bucket, storagePath, '');
+        sendJson(res, 200, { data: { signedUrl } });
+        return true;
+      }
+
+      // VOICE MESSAGES CORNER
+      if (pathname === '/api/store/voices' && method === 'GET') {
+        const { data, error } = await admin
+          .from('voice_messages')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        const rows = await Promise.all(
+          (data || []).map(async (v) => ({
+            ...v,
+            audio_url: await resolveSignedUrl(admin, 'shared-voices', v.storage_path, ''),
+          }))
+        );
+        sendJson(res, 200, { data: rows });
+        return true;
+      }
+
+      if (pathname === '/api/store/voices' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const title = String(body.title || '').trim();
+        const storagePath = String(body.storagePath || '').trim();
+        if (!title || !isSafeStoragePath(storagePath, 'voices')) {
+          sendJson(res, 400, { error: 'Please provide a title and valid audio recording.' });
+          return true;
+        }
+        const { data: row, error } = await admin
+          .from('voice_messages')
+          .insert({
+            title,
+            description: String(body.description || '').trim(),
+            storage_path: storagePath,
+            mime_type: String(body.mime_type || 'audio/webm'),
+            duration_sec: Math.max(0, Math.round(Number(body.duration_sec || 0))),
+            added_by: normalizeAuthor(body.added_by),
+          })
+          .select()
+          .single();
+        if (error) throw error;
+        row.audio_url = await resolveSignedUrl(admin, 'shared-voices', storagePath, '');
+        sendJson(res, 201, { data: row });
+        return true;
+      }
+
+      const voiceMatch = pathname.match(/^\/api\/store\/voices\/([^/]+)$/);
+      if (voiceMatch && method === 'DELETE') {
+        const id = voiceMatch[1];
+        if (!UUID_RE.test(id)) {
+          sendJson(res, 400, { error: 'Invalid voice message ID.' });
+          return true;
+        }
+        const { data: existing } = await admin
+          .from('voice_messages')
+          .select('storage_path')
+          .eq('id', id)
+          .maybeSingle();
+        if (existing?.storage_path) {
+          await admin.storage.from('shared-voices').remove([existing.storage_path]);
+        }
+        const { error } = await admin.from('voice_messages').delete().eq('id', id);
+        if (error) throw error;
+        sendJson(res, 200, { ok: true });
+        return true;
+      }
+
+      // SHARED PRESENCE ("Akka is here 💗" / "Thambi is here 💗")
+      if (pathname === '/api/store/presence' && method === 'GET') {
+        const { data, error } = await admin.from('shared_presence').select('*');
+        if (error) throw error;
+        // Also fetch latest activity timestamp across shared tables for notification badge
+        const [lastMem, lastPhoto, lastCol] = await Promise.all([
+          admin.from('shared_memories').select('id, title, added_by, created_at').order('created_at', { ascending: false }).limit(1),
+          admin.from('shared_photos').select('id, caption, added_by, created_at').order('created_at', { ascending: false }).limit(1),
+          admin.from('shared_collection_items').select('id, collection, title, added_by, created_at').order('created_at', { ascending: false }).limit(1),
+        ]);
+        const recent = [
+          ...(lastMem.data || []).map((r) => ({ type: 'memory', label: r.title || 'New memory', added_by: r.added_by, created_at: r.created_at })),
+          ...(lastPhoto.data || []).map((r) => ({ type: 'photo', label: r.caption || 'New photo', added_by: r.added_by, created_at: r.created_at })),
+          ...(lastCol.data || []).map((r) => ({ type: r.collection, label: r.title || r.collection.replace(/_/g, ' '), added_by: r.added_by, created_at: r.created_at })),
+        ].sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
+
+        sendJson(res, 200, {
+          data: {
+            presence: data || [],
+            latestActivity: recent[0] || null,
+            serverTime: new Date().toISOString(),
+          },
+        });
+        return true;
+      }
+
+      if (pathname === '/api/store/presence' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const person = normalizeAuthor(body.person);
+        const status_note = String(body.status_note || '').trim().slice(0, 80);
+        const { data, error } = await admin
+          .from('shared_presence')
+          .upsert({ person, status_note, last_seen_at: new Date().toISOString() }, { onConflict: 'person' })
+          .select()
+          .single();
+        if (error) throw error;
+        sendJson(res, 200, { data });
         return true;
       }
 
@@ -754,14 +907,26 @@ export async function handleApiRequest(req, res) {
         }
         if (method === 'PATCH') {
           const body = await readJsonBody(req);
-          const title = String(body.title || '').trim();
-          if (!title) {
-            sendJson(res, 400, { error: 'Song title cannot be empty.' });
+          const allowed = {};
+          if ('title' in body) {
+            const title = String(body.title || '').trim();
+            if (!title) {
+              sendJson(res, 400, { error: 'Song title cannot be empty.' });
+              return true;
+            }
+            allowed.title = title;
+          }
+          if ('description' in body) allowed.description = String(body.description || '').trim();
+          if ('dedicated_to' in body) allowed.dedicated_to = String(body.dedicated_to || '').trim();
+          if ('is_favourite' in body) allowed.is_favourite = Boolean(body.is_favourite);
+          if ('playlist_id' in body) allowed.playlist_id = body.playlist_id ? String(body.playlist_id) : null;
+          if (Object.keys(allowed).length === 0) {
+            sendJson(res, 400, { error: 'No fields to update.' });
             return true;
           }
           const { data: row, error } = await admin
             .from('shared_songs')
-            .update({ title })
+            .update(allowed)
             .eq('id', id)
             .select()
             .single();

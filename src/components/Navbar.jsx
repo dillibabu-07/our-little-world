@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 
 const NAV_LINKS = [
   { href: '#home', label: 'Home' },
+  { href: '#more-moments', label: 'Moments' },
   { href: '#our-song', label: 'Music' },
   { href: '#story', label: 'Story' },
   { href: '#timeline', label: 'Timeline' },

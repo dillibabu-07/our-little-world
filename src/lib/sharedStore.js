@@ -99,6 +99,7 @@ async function uploadFileViaSignedUrl({ bucket, folder, file }) {
       folder,
       fileName: file.name,
       contentType: file.type || 'application/octet-stream',
+      fileSize: file.size || 0,
     }),
   });
 
@@ -119,6 +120,19 @@ async function uploadFileViaSignedUrl({ bucket, folder, file }) {
   }
 
   return data.storagePath;
+}
+
+export async function uploadSharedAsset({ bucket, folder, file }) {
+  return uploadFileViaSignedUrl({ bucket, folder, file });
+}
+
+export async function getSignedReadUrl(bucket, storagePath) {
+  if (!storagePath) return '';
+  const res = await apiFetch('/api/store/sign-read', {
+    method: 'POST',
+    body: JSON.stringify({ bucket, storagePath }),
+  });
+  return res.data?.signedUrl || '';
 }
 
 /* ---------------- PHOTOS ---------------- */
@@ -230,17 +244,67 @@ export async function uploadSong({ file, title, artist, added_by }) {
   return res.data;
 }
 
-export async function updateSongTitle(id, title) {
+export async function updateSong(id, updates) {
+  const payload = typeof updates === 'string' ? { title: updates } : updates;
   const res = await apiFetch(`/api/store/songs/${id}`, {
     method: 'PATCH',
-    body: JSON.stringify({ title }),
+    body: JSON.stringify(payload),
   });
   return res.data;
+}
+
+export async function updateSongTitle(id, title) {
+  return updateSong(id, { title });
 }
 
 export async function deleteSong(item) {
   if (item.isDefault || !isUuid(item.id)) return;
   await apiFetch(`/api/store/songs/${item.id}`, { method: 'DELETE' });
+}
+
+/* ---------------- VOICE MESSAGES ---------------- */
+export async function listVoices() {
+  const res = await apiFetch('/api/store/voices');
+  return res.data || [];
+}
+
+export async function uploadVoice({ file, title, description, duration_sec, added_by }) {
+  const storagePath = await uploadFileViaSignedUrl({
+    bucket: 'shared-voices',
+    folder: 'voices',
+    file,
+  });
+  const res = await apiFetch('/api/store/voices', {
+    method: 'POST',
+    body: JSON.stringify({
+      title,
+      description,
+      storagePath,
+      mime_type: file.type || 'audio/webm',
+      duration_sec,
+      added_by,
+    }),
+  });
+  return res.data;
+}
+
+export async function deleteVoice(item) {
+  if (!isUuid(item.id)) return;
+  await apiFetch(`/api/store/voices/${item.id}`, { method: 'DELETE' });
+}
+
+/* ---------------- SHARED PRESENCE ---------------- */
+export async function getPresence() {
+  const res = await apiFetch('/api/store/presence');
+  return res.data;
+}
+
+export async function sendHeartbeat({ person, status_note = '' }) {
+  const res = await apiFetch('/api/store/presence', {
+    method: 'POST',
+    body: JSON.stringify({ person, status_note }),
+  });
+  return res.data;
 }
 
 /* ---------------- GENERIC SHARED COLLECTIONS ---------------- */
