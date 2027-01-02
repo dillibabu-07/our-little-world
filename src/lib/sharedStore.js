@@ -99,6 +99,37 @@ async function apiFetch(url, options = {}) {
   return json;
 }
 
+function inferContentType(file, bucket) {
+  const raw = String(file?.type || '').trim().toLowerCase();
+  if (raw) return raw;
+  const ext = String(file?.name || '').split('.').pop()?.toLowerCase() || '';
+  const map = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    heic: 'image/heic',
+    heif: 'image/heif',
+    mp3: 'audio/mpeg',
+    m4a: 'audio/mp4',
+    wav: 'audio/wav',
+    webm: 'audio/webm',
+    ogg: 'audio/ogg',
+  };
+  if (map[ext]) return map[ext];
+  return bucket === 'shared-photos' ? 'image/jpeg' : 'application/octet-stream';
+}
+
+function getClientSupabaseHost() {
+  try {
+    const raw = import.meta.env.VITE_SUPABASE_URL?.trim();
+    return raw ? new URL(raw).host : '';
+  } catch {
+    return '';
+  }
+}
+
 // Upload binary files directly to Supabase private Storage using the official
 // supabase.storage.from(bucket).uploadToSignedUrl(path, token, file) SDK method.
 // Uses only the public publishable/anon key + short-lived server-issued upload token.
@@ -110,9 +141,9 @@ async function uploadFileViaSignedUrl({ bucket, folder, file }) {
     throw err;
   }
 
+  const contentType = inferContentType(file, bucket);
   const rules = CLIENT_BUCKET_LIMITS[bucket];
   if (rules) {
-    const contentType = String(file.type || '').toLowerCase();
     if (contentType && !contentType.startsWith(rules.mimePrefix)) {
       const err = new Error(
         `Invalid file type (${contentType}). Please choose a valid ${rules.label} file.`
@@ -133,7 +164,7 @@ async function uploadFileViaSignedUrl({ bucket, folder, file }) {
 
   if (!supabase || !isSupabaseConfigured) {
     const err = new Error(
-      'Supabase client is not configured (missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY).'
+      'Supabase client is not configured (missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in this build).'
     );
     err.stage = 'config';
     throw err;
@@ -147,7 +178,7 @@ async function uploadFileViaSignedUrl({ bucket, folder, file }) {
         bucket,
         folder,
         fileName: file.name,
-        contentType: file.type || 'application/octet-stream',
+        contentType,
         fileSize: file.size || 0,
       }),
     });
@@ -163,17 +194,59 @@ async function uploadFileViaSignedUrl({ bucket, folder, file }) {
     throw err;
   }
 
+  const clientHost = getClientSupabaseHost();
+  const serverHost = data.projectHost || '';
+  if (serverHost && clientHost && serverHost !== clientHost) {
+    console.error('[StorageUpload] Project host mismatch', {
+      bucket,
+      folder,
+      clientHost,
+      serverHost,
+    });
+    const err = new Error(
+      `Supabase project mismatch: frontend uses "${clientHost}" but server uses "${serverHost}". Update VITE_SUPABASE_URL / SUPABASE_URL in Vercel and redeploy.`
+    );
+    err.stage = 'config';
+    throw err;
+  }
+
   const { error: uploadError } = await supabase.storage
     .from(bucket)
     .uploadToSignedUrl(data.storagePath, data.token, file, {
-      contentType: file.type || 'application/octet-stream',
+      contentType,
+      upsert: false,
     });
 
   if (uploadError) {
-    const err = new Error(
-      `Storage upload failed: ${uploadError.message || 'Could not upload file to shared storage.'}`
-    );
+    const status = uploadError.status ?? uploadError.statusCode ?? null;
+    const code = uploadError.code || null;
+    const name = uploadError.name || 'StorageError';
+    const rawMsg = uploadError.message || 'Unknown storage error';
+
+    // Safe diagnostic log — NO API keys, signed tokens, cookies, or secrets
+    console.error('[StorageUpload] uploadToSignedUrl failed', {
+      bucket,
+      folder,
+      storagePathPrefix: `${folder}/`,
+      contentType,
+      fileSizeBytes: file.size || 0,
+      clientHost,
+      serverHost,
+      name,
+      status,
+      code,
+      message: rawMsg,
+    });
+
+    const parts = [
+      status ? `HTTP ${status}` : null,
+      code ? `code: ${code}` : null,
+    ].filter(Boolean);
+    const meta = parts.length ? ` [${parts.join(', ')}]` : '';
+    const err = new Error(`Storage upload failed${meta}: ${rawMsg}`);
     err.stage = 'upload';
+    err.status = status;
+    err.code = code;
     throw err;
   }
 

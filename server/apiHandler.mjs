@@ -304,6 +304,7 @@ async function resolveSignedUrl(admin, bucket, storagePath, fallback) {
 
 function formatSupabaseError(err) {
   const code = err?.code || '';
+  const statusRaw = Number(err?.statusCode || err?.status || 0);
   const msg = err?.message || 'Database error';
   if (code === 'PGRST205' || /could not find the table/i.test(msg)) {
     return {
@@ -321,7 +322,19 @@ function formatSupabaseError(err) {
       message: 'Database permission denied. Check SUPABASE_SERVICE_ROLE_KEY on the server.',
     };
   }
+  if (statusRaw >= 400 && statusRaw < 600) {
+    return { status: statusRaw, message: msg };
+  }
   return { status: 500, message: msg };
+}
+
+function getSafeSupabaseHost() {
+  try {
+    const raw = (process.env.SUPABASE_URL || '').trim();
+    return raw ? new URL(raw).host : '';
+  } catch {
+    return '';
+  }
 }
 
 function missingSupabaseMessage() {
@@ -475,16 +488,44 @@ export async function handleApiRequest(req, res) {
           .from(bucket)
           .createSignedUploadUrl(storagePath);
         if (error) {
+          console.error('[upload-url] createSignedUploadUrl failed', {
+            bucket,
+            folder,
+            contentType: contentType || '(empty)',
+            fileSize,
+            status: error?.status ?? error?.statusCode ?? null,
+            code: error?.code ?? null,
+            message: error?.message || 'Unknown error',
+            projectHost: getSafeSupabaseHost(),
+          });
           const mapped = formatSupabaseError(error);
-          sendJson(res, mapped.status, { error: mapped.message });
+          sendJson(res, mapped.status, {
+            error: `Storage sign failed (${mapped.status}): ${mapped.message}`,
+            code: error?.code || null,
+            status: mapped.status,
+          });
+          return true;
+        }
+        if (!data?.token || !data?.signedUrl) {
+          console.error('[upload-url] missing token in response', {
+            bucket,
+            folder,
+            hasToken: Boolean(data?.token),
+            hasSignedUrl: Boolean(data?.signedUrl),
+            projectHost: getSafeSupabaseHost(),
+          });
+          sendJson(res, 502, {
+            error: 'Supabase did not return a signed upload token for this bucket.',
+          });
           return true;
         }
         sendJson(res, 200, {
           data: {
-            storagePath,
+            storagePath: data.path || storagePath,
             signedUrl: data.signedUrl,
             token: data.token,
             bucket,
+            projectHost: getSafeSupabaseHost(),
           },
         });
         return true;
