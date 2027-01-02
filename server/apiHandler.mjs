@@ -504,6 +504,32 @@ export async function handleApiRequest(req, res) {
         return true;
       }
 
+      // SAFE CLEANUP FOR ORPHANED UPLOADS (when storage upload succeeded but DB insert failed)
+      if (pathname === '/api/store/delete-file' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const bucket = String(body.bucket || '').trim();
+        const storagePath = String(body.storagePath || '').trim();
+        const prefix = storagePath.split('/')[0];
+        if (
+          !ALLOWED_BUCKETS.has(bucket) ||
+          !storagePath ||
+          storagePath.includes('..') ||
+          storagePath.startsWith('/') ||
+          !ALLOWED_FOLDERS.has(prefix)
+        ) {
+          sendJson(res, 400, { error: 'Invalid storage file reference.' });
+          return true;
+        }
+        const { error: rmErr } = await admin.storage.from(bucket).remove([storagePath]);
+        if (rmErr) {
+          const mapped = formatSupabaseError(rmErr);
+          sendJson(res, mapped.status, { error: mapped.message });
+          return true;
+        }
+        sendJson(res, 200, { ok: true });
+        return true;
+      }
+
       // VOICE MESSAGES CORNER
       if (pathname === '/api/store/voices' && method === 'GET') {
         const { data, error } = await admin

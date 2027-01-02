@@ -1,6 +1,13 @@
 import { APP_CONFIG } from '../config/appConfig';
+import { supabase, isSupabaseConfigured } from './supabaseClient';
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const CLIENT_BUCKET_LIMITS = {
+  'shared-photos': { maxBytes: 15 * 1024 * 1024, mimePrefix: 'image/', label: 'image' },
+  'shared-songs': { maxBytes: 25 * 1024 * 1024, mimePrefix: 'audio/', label: 'audio' },
+  'shared-voices': { maxBytes: 15 * 1024 * 1024, mimePrefix: 'audio/', label: 'audio' },
+};
 
 export function isUuid(id) {
   return UUID_RE.test(String(id || ''));
@@ -56,10 +63,13 @@ async function apiFetch(url, options = {}) {
       headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
       ...options,
     });
-  } catch {
-    throw new Error(
-      'Unable to reach the server. Please check your internet connection and try again.'
+  } catch (networkErr) {
+    const detail = networkErr?.message ? ` (${networkErr.message})` : '';
+    const err = new Error(
+      `Network error reaching ${url}${detail}. Please check your internet connection and try again.`
     );
+    err.stage = 'network';
+    throw err;
   }
 
   const contentType = res.headers.get('content-type') || '';
@@ -89,37 +99,97 @@ async function apiFetch(url, options = {}) {
   return json;
 }
 
-// Upload binary files directly to Supabase private Storage via server-issued signed upload URL.
-// Avoids Vercel's 4.5 MB serverless request body limit for large phone photos & MP3 files!
+// Upload binary files directly to Supabase private Storage using the official
+// supabase.storage.from(bucket).uploadToSignedUrl(path, token, file) SDK method.
+// Uses only the public publishable/anon key + short-lived server-issued upload token.
+// Never uses or exposes the service-role key in frontend code.
 async function uploadFileViaSignedUrl({ bucket, folder, file }) {
-  const { data } = await apiFetch('/api/store/upload-url', {
-    method: 'POST',
-    body: JSON.stringify({
-      bucket,
-      folder,
-      fileName: file.name,
-      contentType: file.type || 'application/octet-stream',
-      fileSize: file.size || 0,
-    }),
-  });
-
-  if (!data?.signedUrl || !data?.storagePath) {
-    throw new Error('Could not prepare secure upload URL.');
+  if (!file) {
+    const err = new Error('Please choose a file to upload.');
+    err.stage = 'validation';
+    throw err;
   }
 
-  const putRes = await fetch(data.signedUrl, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': file.type || 'application/octet-stream',
-    },
-    body: file,
-  });
+  const rules = CLIENT_BUCKET_LIMITS[bucket];
+  if (rules) {
+    const contentType = String(file.type || '').toLowerCase();
+    if (contentType && !contentType.startsWith(rules.mimePrefix)) {
+      const err = new Error(
+        `Invalid file type (${contentType}). Please choose a valid ${rules.label} file.`
+      );
+      err.stage = 'validation';
+      throw err;
+    }
+    if (file.size > rules.maxBytes) {
+      const err = new Error(
+        `File is too large (${(file.size / (1024 * 1024)).toFixed(1)} MB). Maximum allowed size is ${Math.round(
+          rules.maxBytes / (1024 * 1024)
+        )} MB.`
+      );
+      err.stage = 'validation';
+      throw err;
+    }
+  }
 
-  if (!putRes.ok) {
-    throw new Error(`Upload to shared storage failed (${putRes.status}). Please try again.`);
+  if (!supabase || !isSupabaseConfigured) {
+    const err = new Error(
+      'Supabase client is not configured (missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY).'
+    );
+    err.stage = 'config';
+    throw err;
+  }
+
+  let data;
+  try {
+    const res = await apiFetch('/api/store/upload-url', {
+      method: 'POST',
+      body: JSON.stringify({
+        bucket,
+        folder,
+        fileName: file.name,
+        contentType: file.type || 'application/octet-stream',
+        fileSize: file.size || 0,
+      }),
+    });
+    data = res?.data;
+  } catch (err) {
+    err.stage = err.stage || 'upload-url';
+    throw err;
+  }
+
+  if (!data?.storagePath || !data?.token) {
+    const err = new Error('Server did not return a valid signed upload token.');
+    err.stage = 'upload-url';
+    throw err;
+  }
+
+  const { error: uploadError } = await supabase.storage
+    .from(bucket)
+    .uploadToSignedUrl(data.storagePath, data.token, file, {
+      contentType: file.type || 'application/octet-stream',
+    });
+
+  if (uploadError) {
+    const err = new Error(
+      `Storage upload failed: ${uploadError.message || 'Could not upload file to shared storage.'}`
+    );
+    err.stage = 'upload';
+    throw err;
   }
 
   return data.storagePath;
+}
+
+export async function deleteStoredFile({ bucket, storagePath }) {
+  if (!bucket || !storagePath) return;
+  try {
+    await apiFetch('/api/store/delete-file', {
+      method: 'POST',
+      body: JSON.stringify({ bucket, storagePath }),
+    });
+  } catch {
+    // Best-effort orphan cleanup; do not mask the original database error
+  }
 }
 
 export async function uploadSharedAsset({ bucket, folder, file }) {
