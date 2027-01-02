@@ -4,8 +4,11 @@ import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 
 const COOKIE_NAME = 'olw_session';
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
-const MAX_JSON_BYTES = 20 * 1024 * 1024; // 20 MB (for MP3/photo uploads)
+// Strict 30-minute maximum session lifetime (enforced server-side on every request)
+const SESSION_TTL_MS = 30 * 60 * 1000;
+const MAX_JSON_BYTES = 20 * 1024 * 1024;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const ALLOWED_COLLECTIONS = new Set([
   'open_when',
   'future_messages',
@@ -15,6 +18,9 @@ const ALLOWED_COLLECTIONS = new Set([
   'hidden_hearts',
   'smile_notes',
 ]);
+
+const ALLOWED_BUCKETS = new Set(['shared-photos', 'shared-songs']);
+const ALLOWED_FOLDERS = new Set(['photos', 'memories', 'songs']);
 
 // Load .env values into process.env (without overwriting existing env vars)
 export function loadServerEnv(rootDir = process.cwd()) {
@@ -28,7 +34,10 @@ export function loadServerEnv(rootDir = process.cwd()) {
     if (eq === -1) continue;
     const key = line.slice(0, eq).trim();
     let val = line.slice(eq + 1).trim();
-    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
       val = val.slice(1, -1);
     }
     if (!(key in process.env)) {
@@ -47,6 +56,7 @@ function getSessionSecret() {
   if (configured && configured.length >= 16) {
     return configured;
   }
+  // NEVER use a random fallback secret in Vercel or production
   if (isProductionLike()) {
     return '';
   }
@@ -57,16 +67,20 @@ function getSessionSecret() {
 }
 
 function getServerPin() {
-  const pin = process.env.SHARED_PIN?.trim();
-  return pin || '';
+  return (process.env.SHARED_PIN || '').trim();
+}
+
+function getSupabaseConfigStatus() {
+  const url = (process.env.SUPABASE_URL || '').trim();
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const hasUrl = Boolean(url && !url.includes('YOUR_PROJECT_ID'));
+  const hasServiceKey = Boolean(serviceKey && !serviceKey.includes('YOUR_'));
+  return { url, serviceKey, hasUrl, hasServiceKey, ready: hasUrl && hasServiceKey };
 }
 
 function getSupabaseAdmin() {
-  const url = (process.env.SUPABASE_URL || '').trim();
-  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  if (!url || !serviceKey || url.includes('YOUR_PROJECT_ID') || serviceKey.includes('YOUR_')) {
-    return null;
-  }
+  const { url, serviceKey, ready } = getSupabaseConfigStatus();
+  if (!ready) return null;
   return createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -79,7 +93,7 @@ function timingSafePinMatch(input, expected) {
   return crypto.timingSafeEqual(a, b);
 }
 
-// Simple sliding-window rate limiter per IP for PIN attempts
+// Sliding-window rate limiter per IP for PIN attempts
 const attemptBuckets = new Map();
 function isRateLimited(ip) {
   const now = Date.now();
@@ -107,7 +121,11 @@ function parseCookies(req) {
     if (idx === -1) continue;
     const k = part.slice(0, idx).trim();
     const v = part.slice(idx + 1).trim();
-    out[k] = decodeURIComponent(v);
+    try {
+      out[k] = decodeURIComponent(v);
+    } catch {
+      out[k] = v;
+    }
   }
   return out;
 }
@@ -118,27 +136,27 @@ function signSession(payloadObj) {
     throw new Error('SESSION_SECRET is missing or too short (minimum 16 characters).');
   }
   const data = Buffer.from(JSON.stringify(payloadObj)).toString('base64url');
-  const sig = crypto
-    .createHmac('sha256', secret)
-    .update(data)
-    .digest('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(data).digest('base64url');
   return `${data}.${sig}`;
 }
 
 function verifySessionToken(token) {
   const secret = getSessionSecret();
   if (!secret || !token || !token.includes('.')) return null;
-  const [data, sig] = token.split('.');
-  const expected = crypto
-    .createHmac('sha256', secret)
-    .update(data)
-    .digest('base64url');
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [data, sig] = parts;
+  const expected = crypto.createHmac('sha256', secret).update(data).digest('base64url');
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const payload = JSON.parse(Buffer.from(data, 'base64url').toString('utf-8'));
-    if (!payload.exp || Date.now() > payload.exp) return null;
+    const now = Date.now();
+    if (!payload.iat || !payload.exp) return null;
+    // Enforce absolute 30-minute maximum lifetime even if a token was somehow forged with a longer exp
+    if (now > payload.exp || now - payload.iat > SESSION_TTL_MS) return null;
+    if (payload.exp - payload.iat > SESSION_TTL_MS) return null;
     return payload;
   } catch {
     return null;
@@ -153,13 +171,14 @@ function isSecureRequest(req) {
   );
 }
 
+// Browser session cookie: NO Max-Age and NO Expires so closing the browser discards it.
+// Server-side 30-minute expiry is enforced inside the signed token on every request.
 function setSessionCookie(req, res, token) {
   const parts = [
     `${COOKIE_NAME}=${encodeURIComponent(token)}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
-    `Max-Age=${SESSION_TTL_SECONDS}`,
   ];
   if (isSecureRequest(req)) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
@@ -172,6 +191,7 @@ function clearSessionCookie(req, res) {
     'HttpOnly',
     'SameSite=Lax',
     'Max-Age=0',
+    'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
   ];
   if (isSecureRequest(req)) parts.push('Secure');
   res.setHeader('Set-Cookie', parts.join('; '));
@@ -181,19 +201,17 @@ function sendJson(res, status, obj) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.end(JSON.stringify(obj));
 }
 
 function readJsonBody(req) {
-  // Handle Vercel Node.js serverless pre-parsed body
   if (req.body !== undefined && req.body !== null) {
     if (typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
       return Promise.resolve(req.body);
     }
     try {
-      const raw = Buffer.isBuffer(req.body)
-        ? req.body.toString('utf-8')
-        : String(req.body);
+      const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf-8') : String(req.body);
       return Promise.resolve(raw ? JSON.parse(raw) : {});
     } catch {
       return Promise.reject(new Error('Invalid JSON'));
@@ -233,17 +251,66 @@ function decodeBase64DataUrl(dataUrl) {
   };
 }
 
+function normalizeAuthor(val) {
+  return val === 'Jaanu Akka' ? 'Jaanu Akka' : 'Thambi Dilli';
+}
+
+function normalizeDateOrNull(val) {
+  const s = String(val || '').trim();
+  if (!s) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  return s;
+}
+
 function makeStoragePath(prefix, filename = 'file') {
-  const safe = String(filename).replace(/[^a-zA-Z0-9._-]/g, '_');
+  const safe = String(filename)
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .slice(0, 80);
   return `${prefix}/${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safe}`;
+}
+
+function isSafeStoragePath(storagePath, expectedPrefix) {
+  const s = String(storagePath || '').trim();
+  if (!s || s.includes('..') || s.startsWith('/')) return false;
+  return s.startsWith(`${expectedPrefix}/`);
 }
 
 async function resolveSignedUrl(admin, bucket, storagePath, fallback) {
   if (!admin || !storagePath) return fallback;
   const { data } = await admin.storage
     .from(bucket)
-    .createSignedUrl(storagePath, 60 * 60 * 24);
+    .createSignedUrl(storagePath, 60 * 60); // 1 hour signed read URL
   return data?.signedUrl || fallback;
+}
+
+function formatSupabaseError(err) {
+  const code = err?.code || '';
+  const msg = err?.message || 'Database error';
+  if (code === 'PGRST205' || /could not find the table/i.test(msg)) {
+    return {
+      status: 503,
+      message:
+        'Supabase tables are not created yet. Please run supabase/schema.sql inside your Supabase SQL Editor.',
+    };
+  }
+  if (code === '22P02') {
+    return { status: 400, message: 'Invalid record identifier or field format.' };
+  }
+  if (code === '42501') {
+    return {
+      status: 403,
+      message: 'Database permission denied. Check SUPABASE_SERVICE_ROLE_KEY on the server.',
+    };
+  }
+  return { status: 500, message: msg };
+}
+
+function missingSupabaseMessage() {
+  const st = getSupabaseConfigStatus();
+  const missing = [];
+  if (!st.hasUrl) missing.push('SUPABASE_URL');
+  if (!st.hasServiceKey) missing.push('SUPABASE_SERVICE_ROLE_KEY');
+  return `Shared database is not configured on the server (missing: ${missing.join(', ')}). Please add these server environment variables and restart/redeploy.`;
 }
 
 export async function handleApiRequest(req, res) {
@@ -251,7 +318,6 @@ export async function handleApiRequest(req, res) {
   const rawPathname = url.pathname;
   const method = (req.method || 'GET').toUpperCase();
 
-  // Support Vercel rewrites forwarding path via query parameter if needed
   let pathname = rawPathname;
   if (rawPathname === '/api/index' && url.searchParams.has('__path')) {
     const forwarded = String(url.searchParams.get('__path') || '').replace(/^\/+/, '');
@@ -261,7 +327,8 @@ export async function handleApiRequest(req, res) {
   if (!pathname.startsWith('/api/')) return false;
 
   const cookies = parseCookies(req);
-  const session = verifySessionToken(cookies[COOKIE_NAME]);
+  const rawCookie = cookies[COOKIE_NAME];
+  const session = verifySessionToken(rawCookie);
   const admin = getSupabaseAdmin();
   const ip =
     String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
@@ -271,8 +338,13 @@ export async function handleApiRequest(req, res) {
   try {
     /* ---------- PUBLIC AUTH ENDPOINTS ---------- */
     if (pathname === '/api/auth/session' && method === 'GET') {
+      // Clear stale/expired cookie automatically
+      if (rawCookie && !session) {
+        clearSessionCookie(req, res);
+      }
       sendJson(res, 200, {
         authenticated: Boolean(session),
+        expiresAt: session ? session.exp : null,
         supabaseReady: Boolean(admin),
         pinConfigured: Boolean(getServerPin()),
         sessionConfigured: Boolean(getSessionSecret()),
@@ -312,14 +384,13 @@ export async function handleApiRequest(req, res) {
       }
 
       clearAttempts(ip);
-      const token = signSession({
-        role: 'shared',
-        iat: Date.now(),
-        exp: Date.now() + SESSION_TTL_SECONDS * 1000,
-      });
+      const now = Date.now();
+      const exp = now + SESSION_TTL_MS;
+      const token = signSession({ role: 'shared', iat: now, exp });
       setSessionCookie(req, res, token);
       sendJson(res, 200, {
         authenticated: true,
+        expiresAt: exp,
         supabaseReady: Boolean(admin),
       });
       return true;
@@ -333,14 +404,54 @@ export async function handleApiRequest(req, res) {
 
     /* ---------- PROTECTED API GATE ---------- */
     if (!session) {
-      sendJson(res, 401, { error: 'Unauthorized. Please enter the shared PIN first.' });
+      if (rawCookie) {
+        clearSessionCookie(req, res);
+      }
+      sendJson(res, 401, {
+        error: rawCookie
+          ? 'Your 30-minute session has expired. Please enter the PIN again. 💗'
+          : 'Unauthorized. Please enter the shared PIN first.',
+        code: rawCookie ? 'SESSION_EXPIRED' : 'UNAUTHORIZED',
+      });
       return true;
     }
 
     /* ---------- PROTECTED SUPABASE PROXY ---------- */
     if (pathname.startsWith('/api/store/')) {
       if (!admin) {
-        sendJson(res, 503, { error: 'Supabase backend is not configured on the server.' });
+        sendJson(res, 503, {
+          error: missingSupabaseMessage(),
+          code: 'SUPABASE_NOT_CONFIGURED',
+        });
+        return true;
+      }
+
+      // SIGNED DIRECT UPLOAD URL (bypasses Vercel 4.5 MB body limit for large photos & MP3s)
+      if (pathname === '/api/store/upload-url' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const bucket = String(body.bucket || '').trim();
+        const folder = String(body.folder || '').trim();
+        if (!ALLOWED_BUCKETS.has(bucket) || !ALLOWED_FOLDERS.has(folder)) {
+          sendJson(res, 400, { error: 'Invalid upload destination.' });
+          return true;
+        }
+        const storagePath = makeStoragePath(folder, body.fileName || 'upload');
+        const { data, error } = await admin.storage
+          .from(bucket)
+          .createSignedUploadUrl(storagePath);
+        if (error) {
+          const mapped = formatSupabaseError(error);
+          sendJson(res, mapped.status, { error: mapped.message });
+          return true;
+        }
+        sendJson(res, 200, {
+          data: {
+            storagePath,
+            signedUrl: data.signedUrl,
+            token: data.token,
+            bucket,
+          },
+        });
         return true;
       }
 
@@ -363,19 +474,29 @@ export async function handleApiRequest(req, res) {
 
       if (pathname === '/api/store/photos' && method === 'POST') {
         const body = await readJsonBody(req);
-        const decoded = decodeBase64DataUrl(body.fileDataUrl);
-        if (!decoded) {
-          sendJson(res, 400, { error: 'Invalid photo upload data.' });
-          return true;
+        let storagePath = null;
+
+        if (body.storagePath) {
+          if (!isSafeStoragePath(body.storagePath, 'photos')) {
+            sendJson(res, 400, { error: 'Invalid storage path.' });
+            return true;
+          }
+          storagePath = body.storagePath;
+        } else {
+          const decoded = decodeBase64DataUrl(body.fileDataUrl);
+          if (!decoded) {
+            sendJson(res, 400, { error: 'Invalid photo upload data.' });
+            return true;
+          }
+          storagePath = makeStoragePath('photos', body.fileName || 'photo.jpg');
+          const { error: upErr } = await admin.storage
+            .from('shared-photos')
+            .upload(storagePath, decoded.buffer, {
+              contentType: decoded.mimeType,
+              upsert: false,
+            });
+          if (upErr) throw upErr;
         }
-        const storagePath = makeStoragePath('photos', body.fileName || 'photo.jpg');
-        const { error: upErr } = await admin.storage
-          .from('shared-photos')
-          .upload(storagePath, decoded.buffer, {
-            contentType: decoded.mimeType,
-            upsert: false,
-          });
-        if (upErr) throw upErr;
 
         const { data: row, error: dbErr } = await admin
           .from('shared_photos')
@@ -384,13 +505,19 @@ export async function handleApiRequest(req, res) {
             storage_path: storagePath,
             caption: String(body.caption || '').trim(),
             description: String(body.description || '').trim(),
-            memory_date: body.memory_date || null,
+            memory_date: normalizeDateOrNull(body.memory_date),
             is_favourite: false,
-            added_by: body.added_by === 'Jaanu Akka' ? 'Jaanu Akka' : 'Thambi Dilli',
+            added_by: normalizeAuthor(body.added_by),
           })
           .select()
           .single();
-        if (dbErr) throw dbErr;
+
+        if (dbErr) {
+          if (!body.storagePath && storagePath) {
+            await admin.storage.from('shared-photos').remove([storagePath]).catch(() => {});
+          }
+          throw dbErr;
+        }
         row.image_url = await resolveSignedUrl(admin, 'shared-photos', storagePath, row.image_url);
         sendJson(res, 201, { data: row });
         return true;
@@ -399,14 +526,17 @@ export async function handleApiRequest(req, res) {
       const photoMatch = pathname.match(/^\/api\/store\/photos\/([^/]+)$/);
       if (photoMatch) {
         const id = photoMatch[1];
+        if (!UUID_RE.test(id)) {
+          sendJson(res, 400, { error: 'Invalid photo ID.' });
+          return true;
+        }
         if (method === 'PATCH') {
           const body = await readJsonBody(req);
-          const allowed = {};
+          const allowed = { updated_at: new Date().toISOString() };
           if ('caption' in body) allowed.caption = String(body.caption || '');
           if ('description' in body) allowed.description = String(body.description || '');
-          if ('memory_date' in body) allowed.memory_date = body.memory_date || null;
+          if ('memory_date' in body) allowed.memory_date = normalizeDateOrNull(body.memory_date);
           if ('is_favourite' in body) allowed.is_favourite = Boolean(body.is_favourite);
-          allowed.updated_at = new Date().toISOString();
           const { data: row, error } = await admin
             .from('shared_photos')
             .update(allowed)
@@ -455,8 +585,21 @@ export async function handleApiRequest(req, res) {
 
       if (pathname === '/api/store/memories' && method === 'POST') {
         const body = await readJsonBody(req);
+        const title = String(body.title || '').trim();
+        const note = String(body.note || '').trim();
+        if (!title || !note) {
+          sendJson(res, 400, { error: 'Please provide both a title and a note.' });
+          return true;
+        }
+
         let storagePath = null;
-        if (body.fileDataUrl) {
+        if (body.storagePath) {
+          if (!isSafeStoragePath(body.storagePath, 'memories')) {
+            sendJson(res, 400, { error: 'Invalid storage path.' });
+            return true;
+          }
+          storagePath = body.storagePath;
+        } else if (body.fileDataUrl) {
           const decoded = decodeBase64DataUrl(body.fileDataUrl);
           if (decoded) {
             storagePath = makeStoragePath('memories', body.fileName || 'memory.jpg');
@@ -469,19 +612,25 @@ export async function handleApiRequest(req, res) {
             if (upErr) throw upErr;
           }
         }
+
         const { data: row, error } = await admin
           .from('shared_memories')
           .insert({
-            title: String(body.title || '').trim(),
-            note: String(body.note || '').trim(),
-            memory_date: body.memory_date || null,
+            title,
+            note,
+            memory_date: normalizeDateOrNull(body.memory_date),
             image_url: storagePath,
             storage_path: storagePath,
-            added_by: body.added_by === 'Jaanu Akka' ? 'Jaanu Akka' : 'Thambi Dilli',
+            added_by: normalizeAuthor(body.added_by),
           })
           .select()
           .single();
-        if (error) throw error;
+        if (error) {
+          if (!body.storagePath && storagePath) {
+            await admin.storage.from('shared-photos').remove([storagePath]).catch(() => {});
+          }
+          throw error;
+        }
         if (storagePath) {
           row.image_url = await resolveSignedUrl(admin, 'shared-photos', storagePath, row.image_url);
         }
@@ -492,12 +641,16 @@ export async function handleApiRequest(req, res) {
       const memMatch = pathname.match(/^\/api\/store\/memories\/([^/]+)$/);
       if (memMatch) {
         const id = memMatch[1];
+        if (!UUID_RE.test(id)) {
+          sendJson(res, 400, { error: 'Invalid memory ID.' });
+          return true;
+        }
         if (method === 'PATCH') {
           const body = await readJsonBody(req);
           const allowed = { updated_at: new Date().toISOString() };
-          if ('title' in body) allowed.title = String(body.title || '');
-          if ('note' in body) allowed.note = String(body.note || '');
-          if ('memory_date' in body) allowed.memory_date = body.memory_date || null;
+          if ('title' in body) allowed.title = String(body.title || '').trim();
+          if ('note' in body) allowed.note = String(body.note || '').trim();
+          if ('memory_date' in body) allowed.memory_date = normalizeDateOrNull(body.memory_date);
           const { data: row, error } = await admin
             .from('shared_memories')
             .update(allowed)
@@ -546,19 +699,29 @@ export async function handleApiRequest(req, res) {
 
       if (pathname === '/api/store/songs' && method === 'POST') {
         const body = await readJsonBody(req);
-        const decoded = decodeBase64DataUrl(body.fileDataUrl);
-        if (!decoded) {
-          sendJson(res, 400, { error: 'Invalid audio upload data.' });
-          return true;
+        let storagePath = null;
+
+        if (body.storagePath) {
+          if (!isSafeStoragePath(body.storagePath, 'songs')) {
+            sendJson(res, 400, { error: 'Invalid storage path.' });
+            return true;
+          }
+          storagePath = body.storagePath;
+        } else {
+          const decoded = decodeBase64DataUrl(body.fileDataUrl);
+          if (!decoded) {
+            sendJson(res, 400, { error: 'Invalid audio upload data.' });
+            return true;
+          }
+          storagePath = makeStoragePath('songs', body.fileName || 'song.mp3');
+          const { error: upErr } = await admin.storage
+            .from('shared-songs')
+            .upload(storagePath, decoded.buffer, {
+              contentType: decoded.mimeType || 'audio/mpeg',
+              upsert: false,
+            });
+          if (upErr) throw upErr;
         }
-        const storagePath = makeStoragePath('songs', body.fileName || 'song.mp3');
-        const { error: upErr } = await admin.storage
-          .from('shared-songs')
-          .upload(storagePath, decoded.buffer, {
-            contentType: decoded.mimeType || 'audio/mpeg',
-            upsert: false,
-          });
-        if (upErr) throw upErr;
 
         const { data: row, error } = await admin
           .from('shared_songs')
@@ -567,11 +730,16 @@ export async function handleApiRequest(req, res) {
             artist: String(body.artist || '').trim(),
             audio_url: storagePath,
             storage_path: storagePath,
-            added_by: body.added_by === 'Jaanu Akka' ? 'Jaanu Akka' : 'Thambi Dilli',
+            added_by: normalizeAuthor(body.added_by),
           })
           .select()
           .single();
-        if (error) throw error;
+        if (error) {
+          if (!body.storagePath && storagePath) {
+            await admin.storage.from('shared-songs').remove([storagePath]).catch(() => {});
+          }
+          throw error;
+        }
         row.audio_url = await resolveSignedUrl(admin, 'shared-songs', storagePath, row.audio_url);
         sendJson(res, 201, { data: row });
         return true;
@@ -580,11 +748,20 @@ export async function handleApiRequest(req, res) {
       const songMatch = pathname.match(/^\/api\/store\/songs\/([^/]+)$/);
       if (songMatch) {
         const id = songMatch[1];
+        if (!UUID_RE.test(id)) {
+          sendJson(res, 400, { error: 'Invalid song ID.' });
+          return true;
+        }
         if (method === 'PATCH') {
           const body = await readJsonBody(req);
+          const title = String(body.title || '').trim();
+          if (!title) {
+            sendJson(res, 400, { error: 'Song title cannot be empty.' });
+            return true;
+          }
           const { data: row, error } = await admin
             .from('shared_songs')
-            .update({ title: String(body.title || '').trim() })
+            .update({ title })
             .eq('id', id)
             .select()
             .single();
@@ -633,13 +810,13 @@ export async function handleApiRequest(req, res) {
             .from('shared_collection_items')
             .insert({
               collection: colName,
-              title: String(body.title || ''),
-              body: String(body.body || ''),
-              category: String(body.category || ''),
-              target_date: body.target_date || null,
+              title: String(body.title || '').trim(),
+              body: String(body.body || '').trim(),
+              category: String(body.category || '').trim(),
+              target_date: normalizeDateOrNull(body.target_date),
               is_private: Boolean(body.is_private),
-              added_by: body.added_by === 'Jaanu Akka' ? 'Jaanu Akka' : 'Thambi Dilli',
-              meta: body.meta || {},
+              added_by: normalizeAuthor(body.added_by),
+              meta: body.meta && typeof body.meta === 'object' ? body.meta : {},
             })
             .select()
             .single();
@@ -647,34 +824,41 @@ export async function handleApiRequest(req, res) {
           sendJson(res, 201, { data: row });
           return true;
         }
-        if (id && method === 'PATCH') {
-          const body = await readJsonBody(req);
-          const allowed = { updated_at: new Date().toISOString() };
-          if ('title' in body) allowed.title = String(body.title || '');
-          if ('body' in body) allowed.body = String(body.body || '');
-          if ('category' in body) allowed.category = String(body.category || '');
-          if ('target_date' in body) allowed.target_date = body.target_date || null;
-          if ('is_private' in body) allowed.is_private = Boolean(body.is_private);
-          const { data: row, error } = await admin
-            .from('shared_collection_items')
-            .update(allowed)
-            .eq('id', id)
-            .eq('collection', colName)
-            .select()
-            .single();
-          if (error) throw error;
-          sendJson(res, 200, { data: row });
-          return true;
-        }
-        if (id && method === 'DELETE') {
-          const { error } = await admin
-            .from('shared_collection_items')
-            .delete()
-            .eq('id', id)
-            .eq('collection', colName);
-          if (error) throw error;
-          sendJson(res, 200, { ok: true });
-          return true;
+        if (id) {
+          if (!UUID_RE.test(id)) {
+            sendJson(res, 400, { error: 'Invalid item ID.' });
+            return true;
+          }
+          if (method === 'PATCH') {
+            const body = await readJsonBody(req);
+            const allowed = { updated_at: new Date().toISOString() };
+            if ('title' in body) allowed.title = String(body.title || '').trim();
+            if ('body' in body) allowed.body = String(body.body || '').trim();
+            if ('category' in body) allowed.category = String(body.category || '').trim();
+            if ('target_date' in body) allowed.target_date = normalizeDateOrNull(body.target_date);
+            if ('is_private' in body) allowed.is_private = Boolean(body.is_private);
+            if ('meta' in body && body.meta && typeof body.meta === 'object') allowed.meta = body.meta;
+            const { data: row, error } = await admin
+              .from('shared_collection_items')
+              .update(allowed)
+              .eq('id', id)
+              .eq('collection', colName)
+              .select()
+              .single();
+            if (error) throw error;
+            sendJson(res, 200, { data: row });
+            return true;
+          }
+          if (method === 'DELETE') {
+            const { error } = await admin
+              .from('shared_collection_items')
+              .delete()
+              .eq('id', id)
+              .eq('collection', colName);
+            if (error) throw error;
+            sendJson(res, 200, { ok: true });
+            return true;
+          }
         }
       }
     }
@@ -682,7 +866,8 @@ export async function handleApiRequest(req, res) {
     sendJson(res, 404, { error: 'API endpoint not found.' });
     return true;
   } catch (err) {
-    sendJson(res, 500, { error: err?.message || 'Internal server error' });
+    const mapped = formatSupabaseError(err);
+    sendJson(res, mapped.status, { error: mapped.message });
     return true;
   }
 }

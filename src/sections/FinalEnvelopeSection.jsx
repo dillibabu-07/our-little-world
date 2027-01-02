@@ -32,8 +32,8 @@ export default function FinalEnvelopeSection() {
   };
 
   return (
-    <section id="final-envelope" className="py-20 sm:py-28 px-4 sm:px-6 relative z-10">
-      <div className="max-w-3xl mx-auto space-y-20">
+    <section id="final-envelope" className="py-20 sm:py-28 px-4 sm:px-6 relative z-10 overflow-x-clip">
+      <div className="max-w-3xl mx-auto w-full min-w-0 space-y-20">
         {/* O. Final Secret Envelope */}
         <div className="text-center">
           <SectionHeader

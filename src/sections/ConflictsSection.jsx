@@ -8,8 +8,8 @@ export default function ConflictsSection() {
   const [openId, setOpenId] = useState(insights.conflicts[0]?.id ?? null);
 
   return (
-    <section id="conflicts" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10">
-      <div className="max-w-4xl mx-auto">
+    <section id="conflicts" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10 overflow-x-clip">
+      <div className="max-w-4xl mx-auto w-full min-w-0">
         <SectionHeader
           kicker="healing together"
           title="Arguments & Reconciliation"

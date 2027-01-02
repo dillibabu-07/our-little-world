@@ -16,7 +16,7 @@ export default function LoginGate({ onEnter, initialStage = 'login' }) {
   const inputRefs = useRef([]);
 
   const { isPlaying, togglePlay } = useMusic();
-  const { activePerson, setActivePerson, verifyPin, supabaseReady } = useAuth();
+  const { activePerson, setActivePerson, verifyPin, supabaseReady, sessionMessage } = useAuth();
 
   const handleDigitChange = (idx, raw) => {
     const val = raw.replace(/\D/g, '').slice(-1);
@@ -150,7 +150,7 @@ export default function LoginGate({ onEnter, initialStage = 'login' }) {
               </div>
 
               {/* 4-digit PIN boxes */}
-              <div className="flex justify-center gap-3 pt-1" onPaste={handlePaste}>
+              <div className="flex justify-center gap-2 sm:gap-3 pt-1" onPaste={handlePaste}>
                 {digits.map((digit, idx) => (
                   <input
                     key={idx}
@@ -165,20 +165,20 @@ export default function LoginGate({ onEnter, initialStage = 'login' }) {
                     onChange={(e) => handleDigitChange(idx, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(idx, e)}
                     aria-label={`PIN digit ${idx + 1}`}
-                    className="w-14 h-14 sm:w-16 sm:h-16 text-center text-2xl font-bold rounded-2xl bg-[var(--bg-soft)] border-2 border-pink-200/80 dark:border-pink-400/25 text-[var(--text-primary)] focus:outline-none focus:border-pink-400 focus:ring-4 focus:ring-pink-200/50 transition shadow-sm"
+                    className="w-12 h-12 sm:w-16 sm:h-16 text-center text-xl sm:text-2xl font-bold rounded-2xl bg-[var(--bg-soft)] border-2 border-pink-200/80 dark:border-pink-400/25 text-[var(--text-primary)] focus:outline-none focus:border-pink-400 focus:ring-4 focus:ring-pink-200/50 transition shadow-sm"
                   />
                 ))}
               </div>
 
               <AnimatePresence>
-                {error && (
+                {(error || sessionMessage) && (
                   <motion.p
                     initial={{ opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     className="text-xs sm:text-sm font-medium text-rose-600 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200/70 dark:border-rose-500/25 rounded-2xl px-4 py-2.5 text-center"
                   >
-                    {error}
+                    {error || sessionMessage}
                   </motion.p>
                 )}
               </AnimatePresence>
@@ -200,8 +200,8 @@ export default function LoginGate({ onEnter, initialStage = 'login' }) {
             <p className="mt-5 text-[10px] text-[var(--text-muted)] flex items-center justify-center gap-1 leading-relaxed">
               <ShieldCheck className="w-3 h-3 text-pink-400 shrink-0" />
               {supabaseReady
-                ? 'Server-verified PIN · HttpOnly session cookie · Supabase protected.'
-                : 'Server-verified PIN · HttpOnly session cookie.'}
+                ? 'Server-verified PIN · 30-min HttpOnly session · Supabase protected.'
+                : 'Server-verified PIN · 30-min HttpOnly session cookie.'}
             </p>
           </motion.div>
         ) : (

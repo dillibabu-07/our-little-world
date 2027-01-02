@@ -12,14 +12,14 @@ export default function HeroSection() {
       <div className="pointer-events-none absolute top-24 left-8 w-56 h-56 rounded-full bg-pink-200/45 dark:bg-pink-500/10 blur-3xl" />
       <div className="pointer-events-none absolute bottom-16 right-8 w-72 h-72 rounded-full bg-purple-200/45 dark:bg-purple-500/10 blur-3xl" />
 
-      <div className="relative z-10 max-w-4xl mx-auto text-center">
+      <div className="relative z-10 w-full max-w-4xl mx-auto text-center min-w-0">
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6 }}
-          className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/80 dark:bg-white/10 border border-pink-200/70 dark:border-pink-300/20 shadow-sm text-xs sm:text-sm font-medium text-[var(--text-secondary)] mb-7"
+          className="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-white/80 dark:bg-white/10 border border-pink-200/70 dark:border-pink-300/20 shadow-sm text-[11px] sm:text-sm font-medium text-[var(--text-secondary)] mb-7 max-w-full"
         >
-          <Sparkles className="w-3.5 h-3.5 text-pink-400" />
+          <Sparkles className="w-3.5 h-3.5 text-pink-400 shrink-0" />
           <span>Private Digital Scrapbook · {stats.dateRange.start} – {stats.dateRange.end}</span>
         </motion.div>
 
@@ -27,7 +27,7 @@ export default function HeroSection() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.65, delay: 0.1 }}
-          className="font-handwriting text-3xl sm:text-4xl text-[var(--accent-pink)] mb-3"
+          className="font-handwriting text-2xl sm:text-4xl text-[var(--accent-pink)] mb-3"
         >
           Jaanu Akka &amp; Thambi Dilli
         </motion.p>
@@ -36,7 +36,7 @@ export default function HeroSection() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.75, delay: 0.18 }}
-          className="font-serif-display text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-[var(--text-primary)] leading-[1.08]"
+          className="font-serif-display text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-[var(--text-primary)] leading-[1.08] break-words"
         >
           Our Little World <span className="inline-block animate-pulse">💗</span>
         </motion.h1>

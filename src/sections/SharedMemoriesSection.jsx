@@ -1,8 +1,23 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Heart, Pencil, Trash2, X, Check, Calendar, Loader2, Clock, Camera, Music2 } from 'lucide-react';
+import {
+  Plus,
+  Heart,
+  Pencil,
+  Trash2,
+  X,
+  Check,
+  Calendar,
+  Loader2,
+  Clock,
+  Camera,
+  Music2,
+  AlertCircle,
+  RefreshCw,
+} from 'lucide-react';
 import SectionHeader from '../components/SectionHeader';
 import { useAuth } from '../context/AuthContext';
+import { useVisibilityRefresh } from '../hooks/useVisibilityRefresh';
 import {
   listMemories,
   createMemory,
@@ -10,10 +25,11 @@ import {
   deleteMemory,
   listPhotos,
   listSongs,
+  formatDisplayTimestamp,
 } from '../lib/sharedStore';
 
 export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange }) {
-  const { activePerson, isSupabaseConfigured } = useAuth();
+  const { activePerson, authenticated } = useAuth();
   const fileRef = useRef(null);
 
   const [memories, setMemories] = useState([]);
@@ -26,10 +42,11 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
   const [file, setFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [editing, setEditing] = useState(null);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const refresh = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     try {
       const [mems, photos, songs] = await Promise.all([
         listMemories(),
@@ -37,6 +54,7 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
         listSongs(),
       ]);
       setMemories(mems);
+      setError('');
 
       const combined = [
         ...mems.map((m) => ({
@@ -61,19 +79,28 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
           created_at: s.created_at,
         })),
       ]
-        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+        .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0))
         .slice(0, 6);
 
       setRecentFeed(combined);
     } catch (err) {
       setError(err?.message || 'Could not load shared memories.');
+    } finally {
+      if (!silent) setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh, refreshSignal]);
+    if (authenticated) refresh();
+  }, [authenticated, refresh, refreshSignal]);
+
+  const silentRefresh = useCallback(() => refresh({ silent: true }), [refresh]);
+  useVisibilityRefresh(silentRefresh, authenticated, 30000);
+
+  const flashNotice = (msg) => {
+    setNotice(msg);
+    setTimeout(() => setNotice((curr) => (curr === msg ? '' : curr)), 3500);
+  };
 
   const handleAdd = async (e) => {
     e.preventDefault();
@@ -83,6 +110,7 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
     }
     setSubmitting(true);
     setError('');
+    setNotice('');
     try {
       await createMemory({
         title,
@@ -96,36 +124,50 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
       setFile(null);
       if (fileRef.current) fileRef.current.value = '';
       setShowAdd(false);
-      await refresh();
+      await refresh({ silent: true });
+      flashNotice('Memory saved for both of us! 💗');
       onDataChange?.();
     } catch (err) {
       setError(err?.message || 'Could not save memory.');
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!editing) return;
-    await updateMemory(editing.id, {
-      title: editing.title,
-      note: editing.note,
-      memory_date: editing.memory_date,
-    });
-    setEditing(null);
-    await refresh();
-    onDataChange?.();
+    setError('');
+    try {
+      await updateMemory(editing.id, {
+        title: editing.title,
+        note: editing.note,
+        memory_date: editing.memory_date,
+      });
+      setEditing(null);
+      await refresh({ silent: true });
+      flashNotice('Memory updated! 💗');
+      onDataChange?.();
+    } catch (err) {
+      setError(err?.message || 'Could not update memory.');
+    }
   };
 
   const handleDelete = async (m) => {
-    await deleteMemory(m);
-    await refresh();
-    onDataChange?.();
+    setError('');
+    try {
+      await deleteMemory(m);
+      await refresh({ silent: true });
+      flashNotice('Memory removed.');
+      onDataChange?.();
+    } catch (err) {
+      setError(err?.message || 'Could not delete memory.');
+    }
   };
 
   return (
-    <section id="shared-memories" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10">
-      <div className="max-w-6xl mx-auto space-y-16">
+    <section id="shared-memories" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10 overflow-x-clip">
+      <div className="max-w-6xl mx-auto w-full min-w-0 space-y-16">
         {/* Shared Memories */}
         <div>
           <SectionHeader
@@ -134,7 +176,7 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
             subtitle="A living scrapbook where both Jaanu Akka and Thambi Dilli can add new memories, write notes, attach photos, edit, or delete equally."
           />
 
-          <div className="flex justify-center mb-8">
+          <div className="flex justify-center mb-6">
             <button
               type="button"
               onClick={() => setShowAdd((s) => !s)}
@@ -145,6 +187,28 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
             </button>
           </div>
 
+          {error && (
+            <div className="max-w-2xl mx-auto mb-6 flex items-start justify-between gap-2 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200/70 dark:border-rose-500/25 px-4 py-3 text-xs text-rose-700 dark:text-rose-200">
+              <span className="flex items-start gap-2 min-w-0 break-words">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => refresh()}
+                className="shrink-0 inline-flex items-center gap-1 font-semibold underline cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" /> Retry
+              </button>
+            </div>
+          )}
+
+          {notice && (
+            <p className="max-w-2xl mx-auto mb-6 text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200/60 rounded-2xl px-4 py-2.5">
+              {notice}
+            </p>
+          )}
+
           <AnimatePresence>
             {showAdd && (
               <motion.form
@@ -154,12 +218,12 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
                 onSubmit={handleAdd}
                 className="overflow-hidden max-w-2xl mx-auto mb-10"
               >
-                <div className="scrap-card p-6 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-serif-display text-xl font-semibold text-[var(--text-primary)]">
+                <div className="scrap-card p-5 sm:p-6 space-y-4 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-serif-display text-lg sm:text-xl font-semibold text-[var(--text-primary)]">
                       New Memory (Added by {activePerson})
                     </h3>
-                    <button type="button" onClick={() => setShowAdd(false)} className="text-[var(--text-muted)] cursor-pointer">
+                    <button type="button" onClick={() => setShowAdd(false)} className="text-[var(--text-muted)] cursor-pointer shrink-0">
                       <X className="w-4 h-4" />
                     </button>
                   </div>
@@ -170,13 +234,13 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder="Memory title"
-                      className="px-4 py-2.5 rounded-2xl bg-[var(--bg-soft)] border border-pink-200/70 dark:border-pink-400/20 text-sm text-[var(--text-primary)]"
+                      className="w-full min-w-0 px-4 py-2.5 rounded-2xl bg-[var(--bg-soft)] border border-pink-200/70 dark:border-pink-400/20 text-sm text-[var(--text-primary)]"
                     />
                     <input
                       type="date"
                       value={memoryDate}
                       onChange={(e) => setMemoryDate(e.target.value)}
-                      className="px-4 py-2.5 rounded-2xl bg-[var(--bg-soft)] border border-pink-200/70 dark:border-pink-400/20 text-sm text-[var(--text-primary)]"
+                      className="w-full min-w-0 px-4 py-2.5 rounded-2xl bg-[var(--bg-soft)] border border-pink-200/70 dark:border-pink-400/20 text-sm text-[var(--text-primary)]"
                     />
                   </div>
 
@@ -185,7 +249,7 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder="Write your personal note or what made this day special..."
-                    className="w-full px-4 py-2.5 rounded-2xl bg-[var(--bg-soft)] border border-pink-200/70 dark:border-pink-400/20 text-sm text-[var(--text-primary)]"
+                    className="w-full min-w-0 px-4 py-2.5 rounded-2xl bg-[var(--bg-soft)] border border-pink-200/70 dark:border-pink-400/20 text-sm text-[var(--text-primary)]"
                   />
 
                   <input
@@ -193,16 +257,8 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
                     type="file"
                     accept="image/*"
                     onChange={(e) => setFile(e.target.files?.[0] || null)}
-                    className="block w-full text-xs text-[var(--text-secondary)] file:mr-3 file:py-1.5 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-pink-100 file:text-pink-700 cursor-pointer"
+                    className="block w-full max-w-full text-xs text-[var(--text-secondary)] file:mr-3 file:py-1.5 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-pink-100 file:text-pink-700 cursor-pointer"
                   />
-
-                  {!isSupabaseConfigured && (
-                    <p className="text-[11px] text-[var(--text-muted)]">
-                      Local preview mode: saved in your browser. Add Supabase credentials in <code className="font-mono">.env</code> to sync across devices.
-                    </p>
-                  )}
-
-                  {error && <p className="text-xs text-rose-600 dark:text-rose-300">{error}</p>}
 
                   <button
                     type="submit"
@@ -223,18 +279,20 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
               Loading shared memories...
             </div>
           ) : memories.length === 0 ? (
-            <div className="scrap-card p-10 text-center max-w-xl mx-auto">
+            <div className="scrap-card p-8 sm:p-10 text-center max-w-xl mx-auto">
               <p className="font-handwriting text-2xl text-[var(--accent-pink)] mb-1">
                 Our next page is waiting...
               </p>
               <p className="text-sm text-[var(--text-secondary)]">
-                Neither of you has added a new shared memory yet. Click <strong>Add Memory</strong> above to write the very first one!
+                {error
+                  ? 'Shared memories could not be loaded until the database connection is ready.'
+                  : 'Neither of you has added a new shared memory yet. Click Add Memory above to write the very first one!'}
               </p>
             </div>
           ) : (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {memories.map((m) => (
-                <article key={m.id} className="scrap-card tape-strip overflow-hidden flex flex-col">
+                <article key={m.id} className="scrap-card tape-strip overflow-hidden flex flex-col min-w-0">
                   {m.image_url && (
                     <img
                       src={m.image_url}
@@ -242,9 +300,9 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
                       className="w-full h-48 object-cover object-top"
                     />
                   )}
-                  <div className="p-5 flex-1 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="p-5 flex-1 flex flex-col justify-between min-w-0">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-pink)]">
                           <Calendar className="w-3.5 h-3.5" />
                           {m.memory_date || 'Undated'}
@@ -259,30 +317,35 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
                           Added by {m.added_by}
                         </span>
                       </div>
-                      <h3 className="font-serif-display text-xl font-semibold text-[var(--text-primary)] mb-2">
+                      <h3 className="font-serif-display text-xl font-semibold text-[var(--text-primary)] mb-2 break-words">
                         {m.title}
                       </h3>
-                      <p className="text-sm text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap">
+                      <p className="text-sm text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap break-words">
                         {m.note}
                       </p>
                     </div>
-                    <div className="mt-4 pt-3 border-t border-pink-100 dark:border-pink-400/10 flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setEditing({ ...m })}
-                        aria-label="Edit memory"
-                        className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--accent-pink)] cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(m)}
-                        aria-label="Delete memory"
-                        className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                    <div className="mt-4 pt-3 border-t border-pink-100 dark:border-pink-400/10 flex items-center justify-between gap-2">
+                      <span className="text-[10px] text-[var(--text-muted)] truncate">
+                        {formatDisplayTimestamp(m.created_at)}
+                      </span>
+                      <div className="flex gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setEditing({ ...m })}
+                          aria-label="Edit memory"
+                          className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--accent-pink)] cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(m)}
+                          aria-label="Delete memory"
+                          className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-rose-500 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -293,8 +356,8 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
 
         {/* Recently Added Feed */}
         {recentFeed.length > 0 && (
-          <div id="recently-added" className="scrap-card p-6 sm:p-8">
-            <h3 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)] flex items-center gap-2 mb-5">
+          <div id="recently-added" className="scrap-card p-5 sm:p-8 min-w-0">
+            <h3 className="font-serif-display text-xl sm:text-2xl font-semibold text-[var(--text-primary)] flex items-center gap-2 mb-5">
               <Clock className="w-5 h-5 text-[var(--accent-pink)]" />
               Recently Added
             </h3>
@@ -302,7 +365,7 @@ export default function SharedMemoriesSection({ refreshSignal = 0, onDataChange 
               {recentFeed.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-2xl bg-[var(--bg-canvas)] border border-pink-200/40 dark:border-pink-400/15 p-3.5 flex items-center gap-3"
+                  className="rounded-2xl bg-[var(--bg-canvas)] border border-pink-200/40 dark:border-pink-400/15 p-3.5 flex items-center gap-3 min-w-0"
                 >
                   <div className="w-9 h-9 rounded-xl bg-pink-100/80 dark:bg-pink-500/20 flex items-center justify-center shrink-0 text-[var(--accent-pink)]">
                     {item.type === 'Photo' ? (

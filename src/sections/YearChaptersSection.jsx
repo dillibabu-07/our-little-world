@@ -47,8 +47,8 @@ export default function YearChaptersSection() {
   const yearsToShow = selectedYear === 'both' ? ['2025', '2026'] : [selectedYear];
 
   return (
-    <section id="years" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10">
-      <div className="max-w-6xl mx-auto">
+    <section id="years" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10 overflow-x-clip">
+      <div className="max-w-6xl mx-auto w-full min-w-0">
         <SectionHeader
           kicker="two chapters"
           title="2025 & 2026"
@@ -57,7 +57,7 @@ export default function YearChaptersSection() {
 
         {/* Interactive Year Selector */}
         <div className="flex justify-center mb-10">
-          <div className="inline-flex p-1.5 rounded-full bg-white/80 dark:bg-white/10 border border-pink-200/70 dark:border-pink-300/20 shadow-sm">
+          <div className="flex flex-wrap justify-center gap-1 p-1.5 rounded-3xl sm:rounded-full bg-white/80 dark:bg-white/10 border border-pink-200/70 dark:border-pink-300/20 shadow-sm max-w-full">
             {[
               { id: 'both', label: 'Both Years' },
               { id: '2025', label: '2025 · The Beginning' },
@@ -67,7 +67,7 @@ export default function YearChaptersSection() {
                 key={tab.id}
                 type="button"
                 onClick={() => setSelectedYear(tab.id)}
-                className={`px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium transition cursor-pointer ${
+                className={`px-3.5 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium transition cursor-pointer ${
                   selectedYear === tab.id
                     ? 'bg-gradient-to-r from-pink-400 to-purple-400 text-white shadow-sm'
                     : 'text-[var(--text-secondary)] hover:text-[var(--accent-pink)]'
@@ -124,24 +124,24 @@ export default function YearChaptersSection() {
                   </p>
 
                   {/* Quick stat bar */}
-                  <div className="grid grid-cols-3 gap-2.5 mb-6 text-center">
-                    <div className="rounded-xl bg-[var(--bg-soft)] p-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-6 text-center">
+                    <div className="rounded-xl bg-[var(--bg-soft)] p-3 min-w-0">
                       <p className="font-semibold text-sm text-[var(--text-primary)]">
                         {yStats.jaanu.toLocaleString()}
                       </p>
                       <p className="text-[11px] text-[var(--text-muted)]">Jaanu Akka</p>
                     </div>
-                    <div className="rounded-xl bg-[var(--bg-lavender)] p-3">
+                    <div className="rounded-xl bg-[var(--bg-lavender)] p-3 min-w-0">
                       <p className="font-semibold text-sm text-[var(--text-primary)]">
                         {yStats.dilli.toLocaleString()}
                       </p>
                       <p className="text-[11px] text-[var(--text-muted)]">Thambi Dilli</p>
                     </div>
-                    <div className="rounded-xl bg-[var(--bg-soft)] p-3">
+                    <div className="col-span-2 sm:col-span-1 rounded-xl bg-[var(--bg-soft)] p-3 min-w-0">
                       <p className="font-semibold text-sm text-[var(--text-primary)]">
                         {yStats.peakDay.count}
                       </p>
-                      <p className="text-[11px] text-[var(--text-muted)]">Peak ({yStats.peakDay.date})</p>
+                      <p className="text-[11px] text-[var(--text-muted)] break-words">Peak ({yStats.peakDay.date})</p>
                     </div>
                   </div>
 

@@ -5,7 +5,7 @@ export default function FloatingMusicPlayer() {
   const { isPlaying, isMuted, togglePlay, toggleMute } = useMusic();
 
   return (
-    <div className="fixed bottom-6 left-4 sm:left-6 z-40 flex items-center gap-1.5 pl-2 pr-2.5 py-2 rounded-full bg-white/90 dark:bg-[#241722]/90 backdrop-blur-md border border-pink-200/70 dark:border-pink-400/25 shadow-lg shadow-pink-300/25 dark:shadow-black/40">
+    <div className="fixed bottom-4 left-3 sm:bottom-6 sm:left-6 z-40 flex items-center gap-1 pl-1.5 pr-2 py-1.5 sm:gap-1.5 sm:pl-2 sm:pr-2.5 sm:py-2 rounded-full bg-white/92 dark:bg-[#241722]/92 backdrop-blur-md border border-pink-200/70 dark:border-pink-400/25 shadow-lg shadow-pink-300/25 dark:shadow-black/40 max-w-[calc(100vw-5.5rem)]">
       <button
         type="button"
         onClick={togglePlay}

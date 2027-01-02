@@ -7,8 +7,8 @@ const ICONS = [Sparkles, Users, MessageSquare, AlertCircle, Sprout, BookOpen];
 
 export default function InsightsSection() {
   return (
-    <section id="insights" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10">
-      <div className="max-w-6xl mx-auto">
+    <section id="insights" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10 overflow-x-clip">
+      <div className="max-w-6xl mx-auto w-full min-w-0">
         <SectionHeader
           kicker="honest reflections"
           title="Relationship Insights"

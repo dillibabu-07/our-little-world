@@ -9,8 +9,8 @@ export default function ComparisonSection() {
   const current = insights.comparison[activeIndex];
 
   return (
-    <section id="compare" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10">
-      <div className="max-w-5xl mx-auto">
+    <section id="compare" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10 overflow-x-clip">
+      <div className="max-w-5xl mx-auto w-full min-w-0">
         <SectionHeader
           kicker="then & now"
           title="2025 vs 2026"

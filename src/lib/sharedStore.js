@@ -1,12 +1,25 @@
 import { APP_CONFIG } from '../config/appConfig';
 
-const LOCAL_KEYS = {
-  photos: 'olw_shared_photos_v1',
-  memories: 'olw_shared_memories_v1',
-  songs: 'olw_shared_songs_v1',
-};
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const SEED_PHOTOS = [
+export function isUuid(id) {
+  return UUID_RE.test(String(id || ''));
+}
+
+export function formatDisplayTimestamp(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(d);
+}
+
+export const SEED_PHOTOS = [
   {
     id: 'seed-photo-1',
     image_url: APP_CONFIG.LOGIN_PHOTO,
@@ -21,7 +34,7 @@ const SEED_PHOTOS = [
   },
 ];
 
-const SEED_SONGS = [
+export const SEED_SONGS = [
   {
     id: 'seed-song-1',
     title: APP_CONFIG.SONG_TITLE,
@@ -34,336 +47,235 @@ const SEED_SONGS = [
   },
 ];
 
-function readLocal(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeLocal(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Gracefully handle quota limits in local preview mode
-  }
-}
-
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
 async function apiFetch(url, options = {}) {
-  const res = await fetch(url, {
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options,
-  });
-  if (res.status === 503) {
-    // Server running without Supabase configured -> fall back gracefully to local preview
-    const err = new Error('LOCAL_FALLBACK');
-    err.code = 'LOCAL_FALLBACK';
+  let res;
+  try {
+    res = await fetch(url, {
+      credentials: 'include',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+      ...options,
+    });
+  } catch {
+    throw new Error(
+      'Unable to reach the server. Please check your internet connection and try again.'
+    );
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+  const json = isJson ? await res.json().catch(() => ({})) : {};
+
+  if (res.status === 401) {
+    const msg =
+      json.error || 'Your 30-minute session has expired. Please enter the PIN again. 💗';
+    window.dispatchEvent(new CustomEvent('olw:unauthorized', { detail: { message: msg } }));
+    const err = new Error(msg);
+    err.status = 401;
     throw err;
   }
-  const json = await res.json().catch(() => ({}));
+
   if (!res.ok) {
-    const err = new Error(json.error || 'Request failed');
+    const err = new Error(
+      json.error ||
+        (res.status === 503
+          ? 'Shared database is temporarily unavailable. Check Supabase configuration on the server.'
+          : `Server error (${res.status}). Changes were NOT saved.`)
+    );
     err.status = res.status;
     throw err;
   }
+
   return json;
+}
+
+// Upload binary files directly to Supabase private Storage via server-issued signed upload URL.
+// Avoids Vercel's 4.5 MB serverless request body limit for large phone photos & MP3 files!
+async function uploadFileViaSignedUrl({ bucket, folder, file }) {
+  const { data } = await apiFetch('/api/store/upload-url', {
+    method: 'POST',
+    body: JSON.stringify({
+      bucket,
+      folder,
+      fileName: file.name,
+      contentType: file.type || 'application/octet-stream',
+    }),
+  });
+
+  if (!data?.signedUrl || !data?.storagePath) {
+    throw new Error('Could not prepare secure upload URL.');
+  }
+
+  const putRes = await fetch(data.signedUrl, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+    },
+    body: file,
+  });
+
+  if (!putRes.ok) {
+    throw new Error(`Upload to shared storage failed (${putRes.status}). Please try again.`);
+  }
+
+  return data.storagePath;
 }
 
 /* ---------------- PHOTOS ---------------- */
 export async function listPhotos() {
-  try {
-    const res = await apiFetch('/api/store/photos');
-    return res.data && res.data.length > 0 ? res.data : SEED_PHOTOS;
-  } catch (err) {
-    if (err.code === 'LOCAL_FALLBACK' || err.status === 401) {
-      return readLocal(LOCAL_KEYS.photos, SEED_PHOTOS);
-    }
-    throw err;
-  }
+  const res = await apiFetch('/api/store/photos');
+  const rows = res.data || [];
+  // Always keep our starter photo visible alongside every uploaded photo from Supabase
+  return [...rows, ...SEED_PHOTOS];
 }
 
 export async function uploadPhoto({ file, caption, description, memory_date, added_by }) {
-  const dataUrl = await fileToDataUrl(file);
-  try {
-    const res = await apiFetch('/api/store/photos', {
-      method: 'POST',
-      body: JSON.stringify({
-        fileName: file.name,
-        fileDataUrl: dataUrl,
-        caption,
-        description,
-        memory_date,
-        added_by,
-      }),
-    });
-    return res.data;
-  } catch (err) {
-    if (err.code !== 'LOCAL_FALLBACK') throw err;
-    const current = readLocal(LOCAL_KEYS.photos, SEED_PHOTOS);
-    const newItem = {
-      id: `local-p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      image_url: dataUrl,
-      storage_path: null,
-      caption: caption?.trim() || file.name.replace(/\.[^/.]+$/, ''),
-      description: description?.trim() || '',
-      memory_date: memory_date || new Date().toISOString().slice(0, 10),
-      is_favourite: false,
+  const storagePath = await uploadFileViaSignedUrl({
+    bucket: 'shared-photos',
+    folder: 'photos',
+    file,
+  });
+  const res = await apiFetch('/api/store/photos', {
+    method: 'POST',
+    body: JSON.stringify({
+      storagePath,
+      fileName: file.name,
+      caption,
+      description,
+      memory_date,
       added_by,
-      created_at: new Date().toISOString(),
-    };
-    writeLocal(LOCAL_KEYS.photos, [newItem, ...current]);
-    return newItem;
-  }
+    }),
+  });
+  return res.data;
 }
 
 export async function updatePhoto(id, updates) {
-  try {
-    const res = await apiFetch(`/api/store/photos/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(updates),
-    });
-    return res.data;
-  } catch (err) {
-    if (err.code !== 'LOCAL_FALLBACK') throw err;
-    const current = readLocal(LOCAL_KEYS.photos, SEED_PHOTOS);
-    const next = current.map((p) =>
-      p.id === id ? { ...p, ...updates, updated_at: new Date().toISOString() } : p
-    );
-    writeLocal(LOCAL_KEYS.photos, next);
-    return next.find((p) => p.id === id);
+  if (!isUuid(id)) {
+    throw new Error('Starter photo cannot be edited in place. Upload a new photo to customize.');
   }
+  const res = await apiFetch(`/api/store/photos/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(updates),
+  });
+  return res.data;
 }
 
 export async function deletePhoto(item) {
-  if (item.isSeed) return;
-  try {
-    await apiFetch(`/api/store/photos/${item.id}`, { method: 'DELETE' });
-  } catch (err) {
-    if (err.code !== 'LOCAL_FALLBACK') throw err;
-    const current = readLocal(LOCAL_KEYS.photos, SEED_PHOTOS);
-    writeLocal(LOCAL_KEYS.photos, current.filter((p) => p.id !== item.id));
-  }
+  if (item.isSeed || !isUuid(item.id)) return;
+  await apiFetch(`/api/store/photos/${item.id}`, { method: 'DELETE' });
 }
 
 /* ---------------- MEMORIES ---------------- */
 export async function listMemories() {
-  try {
-    const res = await apiFetch('/api/store/memories');
-    return res.data || [];
-  } catch (err) {
-    if (err.code === 'LOCAL_FALLBACK' || err.status === 401) {
-      return readLocal(LOCAL_KEYS.memories, []);
-    }
-    throw err;
-  }
+  const res = await apiFetch('/api/store/memories');
+  return res.data || [];
 }
 
 export async function createMemory({ title, note, memory_date, file, added_by }) {
-  const fileDataUrl = file ? await fileToDataUrl(file) : null;
-  try {
-    const res = await apiFetch('/api/store/memories', {
-      method: 'POST',
-      body: JSON.stringify({
-        title,
-        note,
-        memory_date,
-        fileName: file?.name,
-        fileDataUrl,
-        added_by,
-      }),
+  let storagePath = null;
+  if (file) {
+    storagePath = await uploadFileViaSignedUrl({
+      bucket: 'shared-photos',
+      folder: 'memories',
+      file,
     });
-    return res.data;
-  } catch (err) {
-    if (err.code !== 'LOCAL_FALLBACK') throw err;
-    const current = readLocal(LOCAL_KEYS.memories, []);
-    const newItem = {
-      id: `local-m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      title: title.trim(),
-      note: note.trim(),
-      memory_date: memory_date || new Date().toISOString().slice(0, 10),
-      image_url: fileDataUrl,
-      storage_path: null,
-      added_by,
-      created_at: new Date().toISOString(),
-    };
-    writeLocal(LOCAL_KEYS.memories, [newItem, ...current]);
-    return newItem;
   }
+  const res = await apiFetch('/api/store/memories', {
+    method: 'POST',
+    body: JSON.stringify({
+      title,
+      note,
+      memory_date,
+      storagePath,
+      added_by,
+    }),
+  });
+  return res.data;
 }
 
 export async function updateMemory(id, updates) {
-  try {
-    const res = await apiFetch(`/api/store/memories/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(updates),
-    });
-    return res.data;
-  } catch (err) {
-    if (err.code !== 'LOCAL_FALLBACK') throw err;
-    const current = readLocal(LOCAL_KEYS.memories, []);
-    const next = current.map((m) =>
-      m.id === id ? { ...m, ...updates, updated_at: new Date().toISOString() } : m
-    );
-    writeLocal(LOCAL_KEYS.memories, next);
-    return next.find((m) => m.id === id);
-  }
+  const res = await apiFetch(`/api/store/memories/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(updates),
+  });
+  return res.data;
 }
 
 export async function deleteMemory(item) {
-  try {
-    await apiFetch(`/api/store/memories/${item.id}`, { method: 'DELETE' });
-  } catch (err) {
-    if (err.code !== 'LOCAL_FALLBACK') throw err;
-    const current = readLocal(LOCAL_KEYS.memories, []);
-    writeLocal(LOCAL_KEYS.memories, current.filter((m) => m.id !== item.id));
-  }
+  await apiFetch(`/api/store/memories/${item.id}`, { method: 'DELETE' });
 }
 
 /* ---------------- SONGS ---------------- */
 export async function listSongs() {
-  try {
-    const res = await apiFetch('/api/store/songs');
-    return [...SEED_SONGS, ...(res.data || [])];
-  } catch (err) {
-    if (err.code === 'LOCAL_FALLBACK' || err.status === 401) {
-      return [...SEED_SONGS, ...readLocal(LOCAL_KEYS.songs, [])];
-    }
-    return [...SEED_SONGS];
-  }
+  const res = await apiFetch('/api/store/songs');
+  return [...SEED_SONGS, ...(res.data || [])];
 }
 
 export async function uploadSong({ file, title, artist, added_by }) {
-  try {
-    const fileDataUrl = await fileToDataUrl(file);
-    const res = await apiFetch('/api/store/songs', {
-      method: 'POST',
-      body: JSON.stringify({
-        fileName: file.name,
-        fileDataUrl,
-        title,
-        artist,
-        added_by,
-      }),
-    });
-    return res.data;
-  } catch (err) {
-    if (err.code !== 'LOCAL_FALLBACK') throw err;
-    return {
-      id: `local-s-${Date.now()}`,
-      title: title?.trim() || file.name.replace(/\.[^/.]+$/, ''),
-      artist: artist?.trim() || 'Shared Track',
-      audio_url: URL.createObjectURL(file),
-      storage_path: null,
+  const storagePath = await uploadFileViaSignedUrl({
+    bucket: 'shared-songs',
+    folder: 'songs',
+    file,
+  });
+  const res = await apiFetch('/api/store/songs', {
+    method: 'POST',
+    body: JSON.stringify({
+      storagePath,
+      fileName: file.name,
+      title,
+      artist,
       added_by,
-      created_at: new Date().toISOString(),
-      isSessionOnly: true,
-    };
-  }
+    }),
+  });
+  return res.data;
 }
 
 export async function updateSongTitle(id, title) {
-  try {
-    const res = await apiFetch(`/api/store/songs/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ title }),
-    });
-    return res.data;
-  } catch (err) {
-    if (err.code !== 'LOCAL_FALLBACK') throw err;
-    return { id, title };
-  }
+  const res = await apiFetch(`/api/store/songs/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title }),
+  });
+  return res.data;
 }
 
 export async function deleteSong(item) {
-  if (item.isDefault) return;
-  try {
-    await apiFetch(`/api/store/songs/${item.id}`, { method: 'DELETE' });
-  } catch (err) {
-    if (err.code !== 'LOCAL_FALLBACK') throw err;
-  }
+  if (item.isDefault || !isUuid(item.id)) return;
+  await apiFetch(`/api/store/songs/${item.id}`, { method: 'DELETE' });
 }
 
 /* ---------------- GENERIC SHARED COLLECTIONS ---------------- */
-function colKey(collection) {
-  return `olw_col_${collection}_v1`;
+// Merges persisted Supabase rows with default starter items.
+// If a starter item was edited and saved to Supabase with meta.seedKey, the saved DB row replaces it.
+export function mergeWithSeeds(dbRows, seedItems = []) {
+  const overriddenSeedKeys = new Set(
+    (dbRows || []).map((r) => r?.meta?.seedKey).filter(Boolean)
+  );
+  const remainingSeeds = seedItems.filter((s) => !overriddenSeedKeys.has(s.id));
+  return [...(dbRows || []), ...remainingSeeds];
 }
 
 export async function listCollection(collection, seedItems = []) {
-  try {
-    const res = await apiFetch(`/api/store/collections/${collection}`);
-    return res.data && res.data.length > 0 ? res.data : seedItems;
-  } catch (err) {
-    if (err.code === 'LOCAL_FALLBACK' || err.status === 401) {
-      const saved = readLocal(colKey(collection), null);
-      return saved === null ? seedItems : saved;
-    }
-    return seedItems;
-  }
+  const res = await apiFetch(`/api/store/collections/${collection}`);
+  return mergeWithSeeds(res.data || [], seedItems);
 }
 
 export async function addCollectionItem(collection, item) {
-  try {
-    const res = await apiFetch(`/api/store/collections/${collection}`, {
-      method: 'POST',
-      body: JSON.stringify(item),
-    });
-    return res.data;
-  } catch (err) {
-    if (err.code !== 'LOCAL_FALLBACK') throw err;
-    const current = readLocal(colKey(collection), []);
-    const created = {
-      id: `local-${collection}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      collection,
-      title: item.title || '',
-      body: item.body || '',
-      category: item.category || '',
-      target_date: item.target_date || null,
-      is_private: Boolean(item.is_private),
-      added_by: item.added_by || 'Thambi Dilli',
-      meta: item.meta || {},
-      created_at: new Date().toISOString(),
-    };
-    writeLocal(colKey(collection), [created, ...current]);
-    return created;
-  }
+  const res = await apiFetch(`/api/store/collections/${collection}`, {
+    method: 'POST',
+    body: JSON.stringify(item),
+  });
+  return res.data;
 }
 
 export async function updateCollectionItem(collection, id, updates) {
-  try {
-    const res = await apiFetch(`/api/store/collections/${collection}/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(updates),
-    });
-    return res.data;
-  } catch (err) {
-    if (err.code !== 'LOCAL_FALLBACK') throw err;
-    const current = readLocal(colKey(collection), []);
-    const next = current.map((row) =>
-      row.id === id ? { ...row, ...updates, updated_at: new Date().toISOString() } : row
-    );
-    writeLocal(colKey(collection), next);
-    return next.find((row) => row.id === id);
-  }
+  const res = await apiFetch(`/api/store/collections/${collection}/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(updates),
+  });
+  return res.data;
 }
 
 export async function deleteCollectionItem(collection, id) {
-  try {
-    await apiFetch(`/api/store/collections/${collection}/${id}`, { method: 'DELETE' });
-  } catch (err) {
-    if (err.code !== 'LOCAL_FALLBACK') throw err;
-    const current = readLocal(colKey(collection), []);
-    writeLocal(colKey(collection), current.filter((row) => row.id !== id));
-  }
+  if (!isUuid(id)) return;
+  await apiFetch(`/api/store/collections/${collection}/${id}`, { method: 'DELETE' });
 }

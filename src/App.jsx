@@ -54,7 +54,12 @@ function AppContent() {
       setDidAutoRestore(true);
       setEntered(true);
     }
-  }, [authLoading, authenticated, didAutoRestore]);
+    if (!authLoading && !authenticated && entered) {
+      setEntered(false);
+      setGateStage('login');
+      setGateKey((k) => k + 1);
+    }
+  }, [authLoading, authenticated, didAutoRestore, entered]);
 
   const bumpRefresh = () => setRefreshSignal((n) => n + 1);
 
@@ -101,7 +106,7 @@ function AppContent() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.6 }}
-            className="min-h-screen paper-texture relative"
+            className="min-h-screen w-full max-w-full overflow-x-clip paper-texture relative"
           >
             <FloatingHearts />
             <Navbar
@@ -110,7 +115,7 @@ function AppContent() {
               onReplayWelcome={handleReplayWelcome}
             />
 
-            <main className="relative z-10">
+            <main className="relative z-10 w-full max-w-full overflow-x-clip">
               <HeroSection />
               <OurSongSection onDataChange={bumpRefresh} />
               <StorySection />

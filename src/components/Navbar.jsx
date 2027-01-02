@@ -35,13 +35,13 @@ export default function Navbar({ darkMode, setDarkMode, onReplayWelcome }) {
           : 'bg-transparent'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
         <a
           href="#home"
-          className="flex items-center gap-2 font-serif-display text-lg font-semibold tracking-tight text-[var(--text-primary)] whitespace-nowrap"
+          className="flex items-center gap-1.5 sm:gap-2 font-serif-display text-sm sm:text-lg font-semibold tracking-tight text-[var(--text-primary)] whitespace-nowrap min-w-0 truncate"
         >
-          <Heart className="w-4 h-4 fill-pink-400 text-pink-400" />
-          <span>Our Little World</span>
+          <Heart className="w-4 h-4 fill-pink-400 text-pink-400 shrink-0" />
+          <span className="truncate">Our Little World</span>
         </a>
 
         <nav className="hidden lg:flex items-center gap-0.5">
@@ -56,14 +56,14 @@ export default function Navbar({ darkMode, setDarkMode, onReplayWelcome }) {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <a
             href="#our-song"
             title="Go to Our Little Song"
             aria-label="Go to Our Little Song"
-            className="w-9 h-9 rounded-full flex items-center justify-center bg-white/80 dark:bg-white/10 border border-pink-200/60 dark:border-pink-300/20 text-[var(--text-secondary)] hover:text-[var(--accent-pink)] hover:scale-105 transition"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center bg-white/80 dark:bg-white/10 border border-pink-200/60 dark:border-pink-300/20 text-[var(--text-secondary)] hover:text-[var(--accent-pink)] hover:scale-105 transition"
           >
-            <Music className="w-4 h-4" />
+            <Music className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </a>
 
           {onReplayWelcome && (
@@ -72,9 +72,9 @@ export default function Navbar({ darkMode, setDarkMode, onReplayWelcome }) {
               onClick={onReplayWelcome}
               title="Replay welcome animation"
               aria-label="Replay welcome animation"
-              className="w-9 h-9 rounded-full flex items-center justify-center bg-white/80 dark:bg-white/10 border border-pink-200/60 dark:border-pink-300/20 text-[var(--text-secondary)] hover:text-[var(--accent-pink)] hover:scale-105 transition cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center bg-white/80 dark:bg-white/10 border border-pink-200/60 dark:border-pink-300/20 text-[var(--text-secondary)] hover:text-[var(--accent-pink)] hover:scale-105 transition cursor-pointer"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           )}
 
@@ -83,18 +83,18 @@ export default function Navbar({ darkMode, setDarkMode, onReplayWelcome }) {
             onClick={() => setDarkMode((d) => !d)}
             title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
             aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="w-9 h-9 rounded-full flex items-center justify-center bg-white/80 dark:bg-white/10 border border-pink-200/60 dark:border-pink-300/20 text-[var(--text-secondary)] hover:text-[var(--accent-pink)] hover:scale-105 transition cursor-pointer"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center bg-white/80 dark:bg-white/10 border border-pink-200/60 dark:border-pink-300/20 text-[var(--text-secondary)] hover:text-[var(--accent-pink)] hover:scale-105 transition cursor-pointer"
           >
-            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {darkMode ? <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
           </button>
 
           <button
             type="button"
             onClick={() => setMobileOpen((o) => !o)}
             aria-label="Toggle menu"
-            className="lg:hidden w-9 h-9 rounded-full flex items-center justify-center bg-white/80 dark:bg-white/10 border border-pink-200/60 dark:border-pink-300/20 text-[var(--text-secondary)] cursor-pointer"
+            className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center bg-white/80 dark:bg-white/10 border border-pink-200/60 dark:border-pink-300/20 text-[var(--text-secondary)] cursor-pointer"
           >
-            {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            {mobileOpen ? <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Menu className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
           </button>
         </div>
       </div>

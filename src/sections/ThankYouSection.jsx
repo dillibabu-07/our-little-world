@@ -15,8 +15,8 @@ export default function ThankYouSection() {
   };
 
   return (
-    <section id="thank-you" className="py-20 sm:py-28 px-4 sm:px-6 relative z-10">
-      <div className="max-w-3xl mx-auto space-y-16">
+    <section id="thank-you" className="py-20 sm:py-28 px-4 sm:px-6 relative z-10 overflow-x-clip">
+      <div className="max-w-3xl mx-auto w-full min-w-0 space-y-16">
         {/* Dedicated One Little Thank You section */}
         <div>
           <SectionHeader

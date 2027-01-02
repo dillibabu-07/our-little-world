@@ -23,8 +23,8 @@ export default function ConversationsSection() {
       : conversations.filter((c) => c.category === activeCategory);
 
   return (
-    <section id="conversations" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10">
-      <div className="max-w-6xl mx-auto">
+    <section id="conversations" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10 overflow-x-clip">
+      <div className="max-w-6xl mx-auto w-full min-w-0">
         <SectionHeader
           kicker="in our own words"
           title="Our Conversations"

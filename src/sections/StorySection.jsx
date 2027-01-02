@@ -8,8 +8,8 @@ const ICONS = [Sparkles, HeartHandshake, Clock, Feather];
 
 export default function StorySection() {
   return (
-    <section id="story" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10">
-      <div className="max-w-6xl mx-auto">
+    <section id="story" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10 overflow-x-clip">
+      <div className="max-w-6xl mx-auto w-full min-w-0">
         <SectionHeader
           kicker="chapter zero"
           title="Our Story"
@@ -19,11 +19,11 @@ export default function StorySection() {
         <div className="grid lg:grid-cols-12 gap-8 items-start">
           {/* Polaroid-style story card */}
           <motion.div
-            initial={{ opacity: 0, x: -24 }}
-            whileInView={{ opacity: 1, x: 0 }}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.6 }}
-            className="lg:col-span-5 scrap-card tape-strip p-7 sm:p-8"
+            className="lg:col-span-5 scrap-card tape-strip p-5 sm:p-8 min-w-0"
           >
             <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-pink-100 dark:bg-pink-500/20 text-pink-700 dark:text-pink-200 mb-4">
               October 6, 2025 · The First Page

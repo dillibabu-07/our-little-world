@@ -17,8 +17,8 @@ export default function EmotionalJourneySection() {
   const maxHour = Math.max(...stats.peakHours.map((h) => h.count), 1);
 
   return (
-    <section id="emotions" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10">
-      <div className="max-w-6xl mx-auto">
+    <section id="emotions" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10 overflow-x-clip">
+      <div className="max-w-6xl mx-auto w-full min-w-0">
         <SectionHeader
           kicker="patterns of the heart"
           title="Emotional Journey"
@@ -62,32 +62,34 @@ export default function EmotionalJourneySection() {
               </div>
             </div>
 
-            <div className="flex items-end gap-1.5 sm:gap-2.5 h-52 pt-4">
-              {monthlyData.map((m) => {
-                const heightPct = Math.max(8, Math.round((m.total / maxMonthly) * 100));
-                return (
-                  <div
-                    key={m.month}
-                    className="flex-1 flex flex-col items-center justify-end h-full group"
-                  >
-                    <span className="text-[10px] font-medium text-[var(--text-muted)] opacity-0 group-hover:opacity-100 transition-opacity mb-1">
-                      {m.total}
-                    </span>
+            <div className="w-full overflow-x-auto pb-6 -mx-1 px-1">
+              <div className="flex items-end gap-1.5 sm:gap-2.5 h-52 pt-4 min-w-[340px] sm:min-w-0">
+                {monthlyData.map((m) => {
+                  const heightPct = Math.max(8, Math.round((m.total / maxMonthly) * 100));
+                  return (
                     <div
-                      className={`w-full rounded-t-xl transition-all duration-500 ${
-                        m.year === 2025
-                          ? 'bg-gradient-to-t from-pink-400 to-rose-300'
-                          : 'bg-gradient-to-t from-purple-400 to-pink-300'
-                      }`}
-                      style={{ height: `${heightPct}%` }}
-                      title={`${m.month}: ${m.total} msgs (Jaanu: ${m.jaanu}, Dilli: ${m.dilli})`}
-                    />
-                    <span className="mt-2 text-[9px] sm:text-[10px] text-[var(--text-muted)] -rotate-45 sm:rotate-0 origin-top-left whitespace-nowrap">
-                      {m.month.replace(" '", "'")}
-                    </span>
-                  </div>
-                );
-              })}
+                      key={m.month}
+                      className="flex-1 flex flex-col items-center justify-end h-full group min-w-[18px]"
+                    >
+                      <span className="text-[10px] font-medium text-[var(--text-muted)] opacity-0 group-hover:opacity-100 transition-opacity mb-1">
+                        {m.total}
+                      </span>
+                      <div
+                        className={`w-full rounded-t-xl transition-all duration-500 ${
+                          m.year === 2025
+                            ? 'bg-gradient-to-t from-pink-400 to-rose-300'
+                            : 'bg-gradient-to-t from-purple-400 to-pink-300'
+                        }`}
+                        style={{ height: `${heightPct}%` }}
+                        title={`${m.month}: ${m.total} msgs (Jaanu: ${m.jaanu}, Dilli: ${m.dilli})`}
+                      />
+                      <span className="mt-2 text-[8px] sm:text-[10px] text-[var(--text-muted)] -rotate-45 sm:rotate-0 origin-top-left whitespace-nowrap">
+                        {m.month.replace(" '", "'")}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </motion.div>
 

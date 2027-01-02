@@ -1,6 +1,8 @@
 import { createContext, useContext, useRef, useState, useEffect, useCallback } from 'react';
 import { APP_CONFIG } from '../config/appConfig';
 import { listSongs, uploadSong, updateSongTitle, deleteSong } from '../lib/sharedStore';
+import { useAuth } from './AuthContext';
+import { useVisibilityRefresh } from '../hooks/useVisibilityRefresh';
 
 const MusicContext = createContext(null);
 
@@ -14,6 +16,7 @@ const DEFAULT_TRACK = {
 };
 
 export function MusicProvider({ children }) {
+  const { authenticated } = useAuth();
   const audioRef = useRef(null);
   const [playlist, setPlaylist] = useState([DEFAULT_TRACK]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -23,23 +26,34 @@ export function MusicProvider({ children }) {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [hasError, setHasError] = useState(false);
+  const [playlistError, setPlaylistError] = useState('');
 
   const currentTrack = playlist[currentIndex] || DEFAULT_TRACK;
 
   const refreshSongs = useCallback(async () => {
+    if (!authenticated) return;
     try {
       const songs = await listSongs();
       if (songs && songs.length > 0) {
         setPlaylist(songs);
+        setPlaylistError('');
       }
-    } catch {
-      // keep existing playlist
+    } catch (err) {
+      setPlaylistError(err?.message || 'Could not load shared playlist.');
     }
-  }, []);
+  }, [authenticated]);
 
   useEffect(() => {
-    refreshSongs();
-  }, [refreshSongs]);
+    if (authenticated) {
+      refreshSongs();
+    } else {
+      setPlaylist([DEFAULT_TRACK]);
+      setCurrentIndex(0);
+      setPlaylistError('');
+    }
+  }, [authenticated, refreshSongs]);
+
+  useVisibilityRefresh(refreshSongs, authenticated, 30000);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -99,15 +113,20 @@ export function MusicProvider({ children }) {
 
   const addSong = useCallback(async ({ file, title, artist, added_by }) => {
     const created = await uploadSong({ file, title, artist, added_by });
-    setPlaylist((prev) => [...prev, created]);
+    setPlaylist((prev) => {
+      const [def, ...rest] = prev;
+      return def?.isDefault ? [def, created, ...rest] : [created, ...prev];
+    });
+    setPlaylistError('');
     return created;
   }, []);
 
   const renameSong = useCallback(async (id, newTitle) => {
-    await updateSongTitle(id, newTitle);
+    const updated = await updateSongTitle(id, newTitle);
     setPlaylist((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, title: newTitle.trim() } : s))
+      prev.map((s) => (s.id === id ? { ...s, title: updated?.title || newTitle.trim() } : s))
     );
+    return updated;
   }, []);
 
   const removeSong = useCallback(
@@ -116,13 +135,11 @@ export function MusicProvider({ children }) {
       await deleteSong(song);
       setPlaylist((prev) => {
         const next = prev.filter((s) => s.id !== song.id);
-        if (currentIndex >= next.length) {
-          setCurrentIndex(Math.max(0, next.length - 1));
-        }
+        setCurrentIndex((idx) => (idx >= next.length ? Math.max(0, next.length - 1) : idx));
         return next;
       });
     },
-    [currentIndex]
+    []
   );
 
   const toggleMute = useCallback(() => setIsMuted((m) => !m), []);
@@ -152,6 +169,7 @@ export function MusicProvider({ children }) {
         currentTime,
         duration,
         hasError,
+        playlistError,
         play,
         pause,
         togglePlay,
@@ -179,7 +197,7 @@ export function MusicProvider({ children }) {
         onEnded={() => {
           if (playlist.length > 1) {
             selectTrack((currentIndex + 1) % playlist.length, true);
-          } else {
+          } else if (audioRef.current) {
             audioRef.current.currentTime = 0;
             audioRef.current.play().catch(() => setIsPlaying(false));
           }

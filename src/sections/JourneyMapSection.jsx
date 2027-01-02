@@ -57,8 +57,8 @@ export default function JourneyMapSection() {
   const [chatModal, setChatModal] = useState(null);
 
   return (
-    <section id="journey-map" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10">
-      <div className="max-w-5xl mx-auto">
+    <section id="journey-map" className="py-20 sm:py-24 px-4 sm:px-6 relative z-10 overflow-x-clip">
+      <div className="max-w-5xl mx-auto w-full min-w-0">
         <SectionHeader
           kicker="step by step"
           title="Relationship Journey Map"
